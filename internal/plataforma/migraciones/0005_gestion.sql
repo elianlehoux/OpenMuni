@@ -119,3 +119,4 @@ CREATE INDEX ordenes_cuadrilla ON ordenes_trabajo(cuadrilla_id, estado);
 
 -- Huella del destino (email o teléfono) que pidió no recibir más avisos.
 CREATE TABLE bajas_avisos (huella TEXT PRIMARY KEY, creada TEXT NOT NULL);
+

@@ -282,3 +282,7 @@ func filtroAreas(columna string, todas bool, areas []string) (string, []any) {
 }
 
 func textoID(n int64) string { return strconv.FormatInt(n, 10) }
+
+// OfreceGestionMunicipal: la plataforma publica el MCP de gestión para el
+// personal (perfil.ConGestionMunicipal), aparte del perfil del vecino.
+func (s *Store) OfreceGestionMunicipal() bool { return true }

@@ -420,3 +420,15 @@ func init() {
 		plantillas[n] = p
 	}
 }
+
+// delPersonal dice si una herramienta es del MCP de gestión municipal
+// (perfil.HerramientasGestion: bandeja, asignar, notas internas...). Esas
+// herramientas son para empleados con token del municipio y viven en otra
+// ruta (/mcp/gestion); el router de vecinos nunca las reexpone ni las llama,
+// aunque un organismo mal configurado las publique en su perfil o las
+// declare como extensión. Que un organismo declare la capacidad
+// gestion_municipal solo informa que tiene panel para su personal.
+func delPersonal(nombre string) bool {
+	_, ok := perfil.HerramientasGestion[nombre]
+	return ok
+}

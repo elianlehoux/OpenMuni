@@ -102,3 +102,32 @@ func TestErrorDelOrganismoConQueHacer(t *testing.T) {
 		t.Fatalf("%+v / %s", f, textoRes(res))
 	}
 }
+
+// Las herramientas del personal municipal (MCP de gestión) nunca pasan por el
+// router de vecinos, aunque un organismo las publique por error o el
+// registro las habilite como extensión.
+func TestHerramientasDelPersonalNoSeReexponen(t *testing.T) {
+	llamadas := 0
+	url := organismoFalso(t, map[string]herramientaFalsa{
+		perfil.HInfo: {responder: infoFalsa.responder},
+		perfil.HGMiBandeja: {descripcion: "bandeja", responder: func(map[string]any) (*mcp.CallToolResult, error) {
+			llamadas++
+			return estructurado(map[string]any{"casos": []any{}}), nil
+		}},
+	}, nil)
+	o := muni("m", url)
+	o.Extensiones = []string{perfil.HGMiBandeja}
+	cs := clienteRouter(t, router.Opciones{}, o)
+
+	hs := llamarHerr(t, cs, "herramientas_de_organismo", map[string]any{"organismo": "m"})
+	if txt := mustJSON(hs.StructuredContent); strings.Contains(txt, perfil.HGMiBandeja) {
+		t.Fatalf("el router muestra una herramienta del personal: %s", txt)
+	}
+	res := llamarHerr(t, cs, "usar_herramienta", map[string]any{"organismo": "m", "herramienta": perfil.HGMiBandeja})
+	if !res.IsError || !strings.Contains(textoRes(res), "personal municipal") {
+		t.Fatalf("usar_herramienta tenía que negarse: %s", textoRes(res))
+	}
+	if llamadas != 0 {
+		t.Fatal("el pedido llegó al organismo")
+	}
+}

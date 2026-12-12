@@ -105,6 +105,7 @@ func APICon(s *Store, cfg Config) http.Handler {
 	a.rutasPublicasModulos(pub)
 	m.Handle("/api/v1/", conLimite(lim, cfg.ConfiarProxy, conCuerpoMaximo(cfg.MaxCuerpo, pub)))
 	m.Handle("GET /ical/recoleccion", conLimite(lim, cfg.ConfiarProxy, http.HandlerFunc(a.manejarICal)))
+	a.rutasBajaAvisos(m, lim, cfg.ConfiarProxy)
 
 	g := http.NewServeMux()
 	a.rutasGestion(g)

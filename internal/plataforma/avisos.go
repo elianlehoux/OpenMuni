@@ -98,6 +98,11 @@ func (s *Store) encolarAviso(ctx context.Context, tx *sql.Tx, c contactoAviso, r
 	if destino == "" {
 		return nil
 	}
+	// Quien pidió la baja por enlace no recibe más avisos.
+	var baja int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM bajas_avisos WHERE huella=?`, huellaDestino(destino)).Scan(&baja); err != nil || baja > 0 {
+		return err
+	}
 	ahora := utc(s.ahora())
 	_, err := tx.ExecContext(ctx, `INSERT INTO avisos_vecino(canal,destino,asunto,cuerpo,referencia,creado,proximo) VALUES(?,?,?,?,?,?,?)`,
 		canal, destino, asunto, cuerpo, referencia, ahora, ahora)
@@ -152,8 +157,12 @@ func (s *Store) ProcesarAvisos(ctx context.Context, n Notificador, lote int) (in
 				return err
 			}
 			espera := esperaBaseAviso << min(a.Intentos, 10)
-			_, err := tx.ExecContext(ctx, `UPDATE avisos_vecino SET intentos=intentos+1, error=?, proximo=? WHERE id=?`,
-				recortar(errEnvio.Error(), 300), utc(ahora.Add(espera)), a.ID)
+			intentos := a.Intentos + 1
+			if errors.Is(errEnvio, errPermanente) {
+				intentos = maxIntentosAviso // reintentar no lo arregla
+			}
+			_, err := tx.ExecContext(ctx, `UPDATE avisos_vecino SET intentos=?, error=?, proximo=? WHERE id=?`,
+				intentos, recortar(errEnvio.Error(), 300), utc(ahora.Add(espera)), a.ID)
 			return err
 		})
 		if err != nil {

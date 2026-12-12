@@ -440,7 +440,7 @@ func (r *Router) listar(ctx context.Context, o *Organismo) (map[string]*mcp.Tool
 	}
 	out := map[string]*mcp.Tool{}
 	for _, t := range res.Tools {
-		if t != nil && !slices.Contains(o.Bloqueadas, t.Name) {
+		if t != nil && !slices.Contains(o.Bloqueadas, t.Name) && !delPersonal(t.Name) {
 			out[t.Name] = t
 		}
 	}
@@ -471,6 +471,11 @@ func (r *Router) Llamar(ctx context.Context, organismo, herramienta string, args
 		return nil, &Fallo{Codigo: FalloBloqueada,
 			Mensaje:  fmt.Sprintf("%s no habilitó %s por este canal", o.Nombre, siVacio(p.funcion, herramienta)),
 			QueHacer: "Hacelo en el sitio oficial del organismo o en persona; ver_tramite y info_municipio dicen dónde.", HerramientaSugerida: perfil.HInfo}
+	}
+	if delPersonal(herramienta) {
+		return nil, &Fallo{Codigo: FalloNoSoportado,
+			Mensaje:  fmt.Sprintf("%q es una herramienta del personal municipal y no se ofrece a vecinos", herramienta),
+			QueHacer: "Usá herramientas_de_organismo para ver qué puede hacer el vecino.", HerramientaSugerida: "herramientas_de_organismo"}
 	}
 	cl := claseDe(herramienta)
 	if _, delPerfil := plantillas[herramienta]; !delPerfil && !slices.Contains(o.Extensiones, herramienta) {

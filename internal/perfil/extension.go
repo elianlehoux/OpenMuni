@@ -68,6 +68,9 @@ func DescriptorDe(b Backend) Descriptor {
 		caps["turnos"] = v("1.0")
 	}
 	capacidadesServicios(b, caps)
+	if g, ok := b.(ConGestionMunicipal); ok && g.OfreceGestionMunicipal() {
+		caps[CapGestionMunicipal] = VersionGestionMunicipal
+	}
 	for _, m := range modulosActivos(b) {
 		caps[m.capacidad] = m.version
 	}
