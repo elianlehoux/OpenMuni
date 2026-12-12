@@ -127,6 +127,7 @@ Sale con 0 si no hubo fallas y con 1 si algún punto falló, así que sirve en C
 - [Visión y hoja de ruta](docs/vision-y-hoja-de-ruta.md): escala provincial y nacional, identidad del vecino, permisos y lo que falta.
 - [Decisión de stack](docs/decision-stack.md): por qué Go (comparado con Rust, TypeScript y Python).
 - [Relevamiento de funciones municipales](docs/catalogo-munidigital.md): los módulos que ofrece hoy el mercado y cuáles cubre OpenMuni.
+- [Rentas, libre deuda, faltas y habilitaciones](docs/modulos/rentas-faltas-habilitaciones.md): deuda y boletas con código de pago, certificados verificables, multas con descuento y descargo, habilitaciones por etapas.
 
 OpenMuni es un proyecto independiente, escrito desde cero. No usa código, textos ni diseño de ningún producto comercial; el relevamiento solo describe funciones públicas.
 

@@ -7,6 +7,9 @@
 //	OPENMUNI_CLAVE_CONFIRMACION  clave que firma los tokens de confirmación del MCP;
 //	                             las réplicas que comparten base tienen que usar la misma
 //	                             (vacía: una al azar por proceso)
+//	OPENMUNI_CLAVE_CERTIFICADOS  clave HMAC de los códigos de verificación de los
+//	                             certificados de libre deuda, de al menos 32 caracteres
+//	                             (vacía: una al azar, guardada en la base)
 package main
 
 import (
@@ -31,16 +34,17 @@ func main() {
 	tasa := flag.Float64("tasa", plataforma.TasaPorDefecto, "pedidos por segundo por IP en /api/v1 y /mcp (negativo: sin límite)")
 	rafaga := flag.Int("rafaga", plataforma.RafagaPorDefecto, "ráfaga de pedidos permitida por IP")
 	proxy := flag.Bool("detras-de-proxy", false, "tomar la IP del cliente de X-Forwarded-For y marcar la cookie del panel como Secure")
+	urlPublica := flag.String("url-publica", "", "dirección pública de la plataforma (https://...), para los links de pago y de verificación de certificados")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := correr(log, *semilla, *base, *dir, *zona, *tasa, *rafaga, *proxy); err != nil {
+	if err := correr(log, *semilla, *base, *dir, *zona, *urlPublica, *tasa, *rafaga, *proxy); err != nil {
 		log.Error("la plataforma se detuvo", "error", err)
 		os.Exit(1)
 	}
 }
 
-func correr(log *slog.Logger, semilla, base, dir, zona string, tasa float64, rafaga int, proxy bool) error {
+func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica string, tasa float64, rafaga int, proxy bool) error {
 	clave := os.Getenv("OPENMUNI_CLAVE_GESTION")
 	if clave == "" {
 		log.Warn("OPENMUNI_CLAVE_GESTION vacía: la API de gestión y el panel quedan cerrados")
@@ -61,6 +65,12 @@ func correr(log *slog.Logger, semilla, base, dir, zona string, tasa float64, raf
 		return err
 	}
 	defer s.Cerrar()
+	s.FijarURLPublica(urlPublica)
+	if k := os.Getenv("OPENMUNI_CLAVE_CERTIFICADOS"); k != "" {
+		if err := s.FijarClaveCertificados([]byte(k)); err != nil {
+			return errors.New("OPENMUNI_CLAVE_CERTIFICADOS tiene que tener al menos 32 caracteres")
+		}
+	}
 	ctx, parar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer parar()
 	if err := s.Cargar(ctx, sem); err != nil {
