@@ -1,14 +1,50 @@
-# OpenMuni
+<p align="center">
+  <img src="assets/banner.svg" alt="OpenMuni: un solo conector MCP para todos los trámites de gobierno" width="100%">
+</p>
 
-**No importa en qué municipio del país estés ni qué trámite de gobierno quieras hacer: conectás un solo conector a tu asistente de IA y desde ahí podés hacer todo.**
+<p align="center">
+  <a href="LICENSE"><img alt="Licencia AGPL-3.0" src="https://img.shields.io/badge/licencia-AGPL--3.0-1A4C96"></a>
+  <img alt="Go 1.26" src="https://img.shields.io/badge/Go-1.26-2B7BCB?logo=go&logoColor=white">
+  <img alt="Perfil MCP municipal 0.3" src="https://img.shields.io/badge/MCP-perfil_municipal_0.3-74B9F0">
+  <img alt="46 herramientas MCP" src="https://img.shields.io/badge/herramientas_MCP-46-0B2545">
+  <img alt="Estado: prototipo" src="https://img.shields.io/badge/estado-prototipo-F6B40E">
+</p>
+
+<p align="center">
+  <b>No importa en qué municipio del país estés ni qué trámite de gobierno quieras hacer:<br>
+  conectás un solo conector a tu asistente de IA y desde ahí podés hacer todo.</b>
+</p>
+
+<p align="center">
+  <a href="#probalo-en-un-minuto">Probalo</a> ·
+  <a href="#cómo-está-armado">Cómo está armado</a> ·
+  <a href="#sumar-un-municipio-que-ya-tiene-sistema">Sumar un municipio</a> ·
+  <a href="#documentación">Documentación</a>
+</p>
+
+---
 
 OpenMuni es una plataforma municipal open source pensada para la era de los asistentes de IA. Tiene tres piezas que se pueden usar juntas o por separado:
 
-- **Router MCP**: el único conector que necesita el vecino. Sabe a qué organismo mandar cada pedido (su municipio, su provincia o la nación), busca en todos a la vez y aplica los permisos de cada organismo.
-- **Adaptador + generador de conectores**: enchufa el sistema que el municipio ya tiene (API REST, base de datos o portal web) sin tocarlo. `openmuni-mapear` lo releva y genera el conector solo; un técnico lo revisa.
-- **Plataforma municipal**: para el municipio que quiere sistema nuevo: trámites, expedientes, reclamos con cuadrillas y órdenes de trabajo, turnos y un panel de gestión con usuarios y roles por área, auditoría y un MCP para el asistente de cada empleado.
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>🔌 Router MCP</h3>
+      El único conector que necesita el vecino. Sabe a qué organismo mandar cada pedido (su municipio, su provincia o la nación), busca en todos a la vez y aplica los permisos de cada organismo.
+    </td>
+    <td width="33%" valign="top">
+      <h3>🧩 Adaptador</h3>
+      Enchufa el sistema que el municipio ya tiene (API REST, base de datos o portal web) sin tocarlo. <code>openmuni-mapear</code> lo releva y genera el conector solo; un técnico lo revisa.
+    </td>
+    <td width="33%" valign="top">
+      <h3>🏛️ Plataforma municipal</h3>
+      Para el municipio que quiere sistema nuevo: trámites, expedientes, reclamos con cuadrillas, turnos, rentas, faltas y habilitaciones, y un panel con roles por área, auditoría y un MCP para el asistente de cada empleado.
+    </td>
+  </tr>
+</table>
 
-> ⚠️ Prototipo. Todos los datos de los municipios, la provincia y la nación son **de ejemplo**: no son información oficial.
+> [!NOTE]
+> Prototipo. Todos los datos de los municipios, la provincia y la nación son **de ejemplo**: no son información oficial.
 
 ## Probalo en un minuto
 
@@ -19,6 +55,11 @@ make demo        # o: go run ./cmd/openmuni-demo
 ```
 
 Levanta cuatro organismos y el router en un solo proceso y recorre lo que haría un asistente por una vecina de Puiggari:
+
+<p align="center"><img src="assets/demo.svg" alt="Salida de make demo: la vecina ubica sus organismos, busca un trámite, carga un reclamo con confirmación y lo sigue con el número" width="860"></p>
+
+<details>
+<summary><b>Los 13 pasos del recorrido</b></summary>
 
 ```
 1. Una vecina de Puiggari pregunta dónde hace sus trámites
@@ -39,6 +80,8 @@ Levanta cuatro organismos y el router en un solo proceso y recorre lo que haría
 13. Intenta iniciar un trámite nacional online, que el registro deja bloqueado para el router
 ```
 
+</details>
+
 Después, del otro lado del mostrador: el operador de Alumbrado conecta su propio asistente al MCP del personal (`/mcp/gestion`), ve el reclamo de la vecina con sus datos enmascarados, lo toma en dos pasos, deja una nota interna y le responde. Una asignación masiva sin permiso se rechaza, la jefa del área mira el tablero y la demo verifica la cadena de auditoría. Ver [Gestión municipal](docs/modulos/gestion-municipal.md).
 
 `make test` corre todas las pruebas, incluida una de punta a punta con el mismo recorrido.
@@ -53,22 +96,7 @@ Para Claude Desktop, compilá (`make build`) y usá [ejemplos/claude-desktop.jso
 
 ## Cómo está armado
 
-```
-             Asistente de IA del vecino (Claude, ChatGPT, ...)
-                               │  un solo conector MCP
-                        ┌──────┴──────┐
-                        │   Router    │  registro de organismos, jurisdicción,
-                        │  OpenMuni   │  búsqueda en paralelo, permisos
-                        └──┬───┬───┬──┘
-        perfil MCP municipal (el mismo contrato para todos)
-           ┌───────────────┘   │   └────────────────┐
-   ┌───────┴───────┐   ┌───────┴───────┐    ┌───────┴────────┐
-   │  Plataforma   │   │  Plataforma   │    │   Adaptador    │◄── conector YAML
-   │  (municipio)  │   │ (provincia,   │    │                │    generado por
-   └───────────────┘   │   nación)     │    └───────┬────────┘    openmuni-mapear
-                       └───────────────┘     API · base · portal
-                                             del sistema existente
-```
+<p align="center"><img src="assets/arquitectura.svg" alt="El asistente del vecino se conecta al router OpenMuni, que habla el perfil MCP municipal con la plataforma, otros organismos y el adaptador de sistemas existentes" width="100%"></p>
 
 El **perfil MCP municipal** (versión 0.3) es el mismo contrato para todos los organismos. Tiene un núcleo de doce herramientas: `info_municipio`, `buscar_tramites`, `ver_tramite`, `iniciar_tramite`, `consultar_expediente`, `listar_categorias_reclamo`, `crear_reclamo`, `consultar_reclamo`, `listar_servicios_turnos`, `turnos_disponibles`, `reservar_turno` y `cancelar_turno`. Encima, cada organismo puede ofrecer módulos opcionales, que declara como capacidades en el descriptor de `info_municipio` (28 herramientas más, 40 en total):
 
@@ -160,3 +188,10 @@ OpenMuni es un proyecto independiente, escrito desde cero. No usa código, texto
 ## Licencia
 
 OpenMuni es software libre bajo la [GNU AGPL v3.0](LICENSE): podés usarlo, estudiarlo, modificarlo y redistribuirlo. Quien distribuya una versión modificada, o la ofrezca como servicio web, tiene que publicar su código con la misma licencia.
+
+---
+
+<p align="center">
+  <img src="assets/logo.svg" width="56" alt=""><br>
+  <sub>Hecho en Argentina, para cualquier municipio del país.</sub>
+</p>
