@@ -20,7 +20,11 @@ func main() {
 	registro := flag.String("registro", "config/registro.yaml", "registro de organismos")
 	addr := flag.String("addr", ":8090", "dirección HTTP (MCP en /mcp)")
 	stdio := flag.Bool("stdio", false, "servir por stdio (para Claude Desktop y similares)")
-	timeout := flag.Duration("timeout", 4*time.Second, "espera máxima por organismo en búsquedas")
+	lectura := flag.Duration("timeout", 5*time.Second, "espera máxima por organismo en consultas y búsquedas")
+	escritura := flag.Duration("timeout-escritura", 15*time.Second, "espera máxima por organismo en acciones que cambian algo")
+	maxConc := flag.Int("max-concurrencia", 64, "pedidos simultáneos máximos hacia todos los organismos")
+	maxHost := flag.Int("max-por-host", 8, "pedidos simultáneos máximos hacia un mismo servidor")
+	georef := flag.Bool("georef", false, "ubicar localidades desconocidas con la API Georef del Estado (hace pedidos a "+router.GeorefBase+")")
 	flag.Parse()
 
 	reg, err := router.LeerRegistro(*registro)
@@ -30,7 +34,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	r := router.Nuevo(reg, router.Opciones{TimeoutOrganismo: *timeout})
+	opts := router.Opciones{TimeoutLectura: *lectura, TimeoutEscritura: *escritura, MaxConcurrencia: *maxConc, MaxPorHost: *maxHost}
+	if *georef {
+		opts.Nomenclador = &router.Georef{}
+	}
+	r := router.Nuevo(reg, opts)
 	defer r.Cerrar()
 	srv, err := r.Servidor(ctx)
 	if err != nil {

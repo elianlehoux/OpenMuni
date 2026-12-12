@@ -175,10 +175,36 @@ func (p *paso) llamar(ctx context.Context, herramienta string, args map[string]a
 				t = append(t, tc.Text)
 			}
 		}
-		return errorHerramienta(strings.Join(t, " "))
+		txt := strings.Join(t, " ")
+		var f struct {
+			Error struct {
+				Mensaje  string `json:"mensaje"`
+				QueHacer string `json:"que_hacer"`
+			} `json:"error"`
+		}
+		if json.Unmarshal([]byte(txt), &f) == nil && f.Error.Mensaje != "" {
+			txt = f.Error.Mensaje + ". " + f.Error.QueHacer
+		}
+		return errorHerramienta(txt)
 	}
 	b, _ := json.Marshal(res.StructuredContent)
+	// Las herramientas del perfil devuelven lo del organismo envuelto.
+	var env struct {
+		Datos json.RawMessage `json:"datos_del_organismo"`
+	}
+	if json.Unmarshal(b, &env) == nil && len(env.Datos) > 0 && herramienta != "buscar_tramites" {
+		b = env.Datos
+	}
 	return json.Unmarshal(b, out)
+}
+
+// confirmar repite una acción con confirmado=true y, si la vista previa
+// trajo token_confirmacion (perfil 0.2), lo agrega.
+func confirmar(args map[string]any, vista map[string]any) {
+	args["confirmado"] = true
+	if tok, ok := vista["token_confirmacion"].(string); ok && tok != "" {
+		args["token_confirmacion"] = tok
+	}
 }
 
 type errorHerramienta string
@@ -197,20 +223,22 @@ func Guion(ctx context.Context, cs *mcp.ClientSession, w io.Writer) error {
 
 	p.titulo("Una vecina de Puiggari pregunta dónde hace sus trámites")
 	var donde struct {
-		Organismos []router.Organismo `json:"organismos"`
+		Organismos []router.OrganismoVecino `json:"organismos"`
 	}
-	if err := p.llamar(ctx, "donde_hago_mi_tramite", map[string]any{"localidad": "Puiggari"}, &donde); err != nil {
+	if err := p.llamar(ctx, "ubicar_vecino", map[string]any{"localidad": "Puiggari"}, &donde); err != nil {
 		return err
 	}
 	for _, o := range donde.Organismos {
-		fmt.Fprintf(w, "   %-10s %s\n", o.Nivel, o.Nombre)
+		fmt.Fprintf(w, "   %-10s %s: %s\n", o.Nivel, o.Nombre, strings.Join(o.Funciones, ", "))
 	}
 
 	p.titulo("Busca \"licencia\" en todos sus organismos a la vez")
 	var bus struct {
 		Resultados []struct {
-			Nombre   string                  `json:"nombre"`
-			Tramites []perfil.TramiteResumen `json:"tramites"`
+			Nombre string `json:"nombre"`
+			Datos  struct {
+				Tramites []perfil.TramiteResumen `json:"tramites"`
+			} `json:"datos_del_organismo"`
 		} `json:"resultados"`
 		Demora string `json:"demora"`
 	}
@@ -218,7 +246,7 @@ func Guion(ctx context.Context, cs *mcp.ClientSession, w io.Writer) error {
 		return err
 	}
 	for _, r := range bus.Resultados {
-		for _, t := range r.Tramites {
+		for _, t := range r.Datos.Tramites {
 			fmt.Fprintf(w, "   %s: %s\n", r.Nombre, t.Nombre)
 		}
 	}
@@ -245,11 +273,12 @@ func Guion(ctx context.Context, cs *mcp.ClientSession, w io.Writer) error {
 		Resumen              string          `json:"resumen"`
 		Reclamo              *perfil.Reclamo `json:"reclamo"`
 	}
-	if err := p.llamar(ctx, "crear_reclamo", rec, &r1); err != nil {
+	var vista map[string]any
+	if err := p.llamar(ctx, "crear_reclamo", rec, &vista); err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "   resumen: %s\n", r1.Resumen)
-	rec["confirmado"] = true
+	fmt.Fprintf(w, "   resumen: %v\n", vista["resumen"])
+	confirmar(rec, vista)
 	if err := p.llamar(ctx, "crear_reclamo", rec, &r1); err != nil {
 		return err
 	}
@@ -290,8 +319,13 @@ func Guion(ctx context.Context, cs *mcp.ClientSession, w io.Writer) error {
 	var t struct {
 		Turno *perfil.Turno `json:"turno"`
 	}
-	if err := p.llamar(ctx, "reservar_turno", map[string]any{"organismo": "nacional", "servicio_id": svs.Servicios[0].ID,
-		"inicio": cupos.Cupos[0].Inicio, "vecino": vecina, "confirmado": true}, &t); err != nil {
+	res := map[string]any{"organismo": "nacional", "servicio_id": svs.Servicios[0].ID, "inicio": cupos.Cupos[0].Inicio, "vecino": vecina}
+	var vistaTurno map[string]any
+	if err := p.llamar(ctx, "reservar_turno", res, &vistaTurno); err != nil {
+		return err
+	}
+	confirmar(res, vistaTurno)
+	if err := p.llamar(ctx, "reservar_turno", res, &t); err != nil {
 		return err
 	}
 	if t.Turno == nil {

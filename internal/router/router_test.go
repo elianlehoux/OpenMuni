@@ -87,7 +87,7 @@ func TestCascadaPorLocalidad(t *testing.T) {
 	var out struct {
 		Organismos []struct{ ID, Nivel string } `json:"organismos"`
 	}
-	llamar(t, cs, "donde_hago_mi_tramite", map[string]any{"localidad": "libertador san martin"}, &out)
+	llamar(t, cs, "ubicar_vecino", map[string]any{"localidad": "libertador san martin"}, &out)
 	var ids []string
 	for _, o := range out.Organismos {
 		ids = append(ids, o.ID)
@@ -102,7 +102,9 @@ func TestBusquedaEnParaleloToleraCaidas(t *testing.T) {
 	var out struct {
 		Resultados []struct {
 			Organismo string
-			Tramites  []struct{ ID, Organismo string }
+			Datos     struct {
+				Tramites []struct{ ID, Organismo string }
+			} `json:"datos_del_organismo"`
 		} `json:"resultados"`
 		SinRespuesta []string `json:"sin_respuesta"`
 	}
@@ -110,7 +112,7 @@ func TestBusquedaEnParaleloToleraCaidas(t *testing.T) {
 	if len(out.Resultados) != 2 || out.Resultados[0].Organismo != "libertador-san-martin" || out.Resultados[1].Organismo != "provincia-entre-rios" {
 		t.Fatalf("resultados = %+v", out.Resultados)
 	}
-	if out.Resultados[0].Tramites[0].Organismo != "libertador-san-martin" {
+	if out.Resultados[0].Datos.Tramites[0].Organismo != "libertador-san-martin" {
 		t.Fatal("cada trámite tiene que decir de qué organismo es")
 	}
 	if len(out.SinRespuesta) != 1 || out.SinRespuesta[0] != "Pueblo Caído" {
@@ -124,23 +126,28 @@ func TestReclamoRuteadoConConfirmacion(t *testing.T) {
 		"organismo": "libertador-san-martin", "categoria": "bache", "descripcion": "Pozo grande en la calle",
 		"direccion": "San Martín 300", "vecino": map[string]any{"nombre": "Ana Pérez", "dni": "30123456"},
 	}
-	var out struct {
-		RequiereConfirmacion bool                     `json:"requiere_confirmacion"`
-		Reclamo              *struct{ Numero string } `json:"reclamo"`
+	var env struct {
+		Datos struct {
+			RequiereConfirmacion bool                     `json:"requiere_confirmacion"`
+			Reclamo              *struct{ Numero string } `json:"reclamo"`
+		} `json:"datos_del_organismo"`
 	}
-	llamar(t, cs, "crear_reclamo", args, &out)
+	llamar(t, cs, "crear_reclamo", args, &env)
+	out := &env.Datos
 	if !out.RequiereConfirmacion || out.Reclamo != nil {
 		t.Fatal("sin confirmar no tiene que cargar nada")
 	}
 	args["confirmado"] = true
-	llamar(t, cs, "crear_reclamo", args, &out)
+	llamar(t, cs, "crear_reclamo", args, &env)
 	if out.Reclamo == nil || !strings.HasPrefix(out.Reclamo.Numero, "REC-") {
 		t.Fatalf("no se cargó: %+v", out)
 	}
-	var seg struct{ Estado string }
+	var seg struct {
+		Datos struct{ Estado string } `json:"datos_del_organismo"`
+	}
 	llamar(t, cs, "consultar_reclamo", map[string]any{"organismo": "libertador-san-martin", "numero": out.Reclamo.Numero}, &seg)
-	if seg.Estado != "recibido" {
-		t.Fatalf("estado = %q", seg.Estado)
+	if seg.Datos.Estado != "recibido" {
+		t.Fatalf("estado = %q", seg.Datos.Estado)
 	}
 }
 
