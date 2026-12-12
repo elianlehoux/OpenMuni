@@ -120,9 +120,10 @@ var plantillas = map[string]plantilla{
 		queHacer: "Pedí el turno por teléfono o en persona; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
 	},
 	perfil.HReservarTurno: {
-		titulo:      "Sacar un turno",
-		descripcion: "Reserva un turno en un horario libre de turnos_disponibles.",
-		clase:       escritura, funcion: "dar turnos en línea",
+		titulo: "Sacar un turno",
+		descripcion: "Reserva un turno en un horario libre de turnos_disponibles. Pedile al vecino nombre y DNI de quien va; primero mostrale la vista previa y reservá solo con su confirmación (token_confirmacion). " +
+			"Si la respuesta trae calendario, es un enlace para agregar el turno al calendario del celular con recordatorio: pasáselo tal cual, sin modificarlo; no lleva nombre ni DNI, pero es del vecino, no lo publiques ni lo uses vos.",
+		clase: escritura, funcion: "dar turnos en línea",
 		queHacer: "Pedí el turno por teléfono o en persona; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
 	},
 	perfil.HCancelarTurno: {
@@ -360,7 +361,7 @@ var plantillasServicios = map[string]plantilla{
 	perfil.HConsultarTurno: {
 		titulo: "Ver un turno",
 		descripcion: "Cuándo y dónde es un turno, qué llevar, para quién es y hasta cuándo se puede cancelar o reprogramar. Pide el código y la clave_seguimiento (o el DNI con el que se reservó). " +
-			"No pruebes códigos ni DNI al azar.",
+			"Si trae calendario, ofrecéselo al vecino para agendarlo (es un enlace .ics con recordatorio). No pruebes códigos ni DNI al azar.",
 		clase: lectura, funcion: "consultar turnos",
 		queHacer: "Consultá el turno por teléfono; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
 	},
