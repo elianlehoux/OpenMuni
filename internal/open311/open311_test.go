@@ -308,3 +308,19 @@ func TestClienteConEjemplosDeLaEspecificacion(t *testing.T) {
 		t.Error("un id con / tenía que rechazarse sin pedir nada")
 	}
 }
+
+func TestLeerIntegraciones(t *testing.T) {
+	l, err := LeerIntegraciones(" app-barrial:clave-larga-de-la-app-123 , otra:otra-clave-bien-larga-0000 ,")
+	if err != nil || len(l) != 2 || l[0].Nombre != "app-barrial" || l[1].Clave != "otra-clave-bien-larga-0000" {
+		t.Fatalf("%+v %v", l, err)
+	}
+	for _, mal := range []string{"sin-clave", "a:corta", "App:clave-larga-de-la-app-123", "a:clave-larga-de-la-app-123,a:clave-larga-de-la-app-456",
+		"a:clave-larga-de-la-app-123,b:clave-larga-de-la-app-123"} {
+		if _, err := LeerIntegraciones(mal); err == nil {
+			t.Errorf("%q tenía que fallar", mal)
+		}
+	}
+	if l, err := LeerIntegraciones(""); err != nil || len(l) != 0 {
+		t.Errorf("vacía: %v %v", l, err)
+	}
+}

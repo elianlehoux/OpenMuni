@@ -56,6 +56,12 @@ type Opciones struct {
 	// VidaCatalogo es cuánto se recuerda la lista de herramientas de cada
 	// organismo. Por defecto 5 min.
 	VidaCatalogo time.Duration
+	// VidaCache es cuánto se recuerda la respuesta de una lectura que no
+	// depende del vecino (catálogo de trámites, información útil; ver
+	// cache.go); MaxCache, cuántas respuestas. Por defecto 2 min y 1024.
+	// VidaCache negativa la desactiva.
+	VidaCache time.Duration
+	MaxCache  int
 
 	// MaxRespuesta es el tamaño máximo (bytes) de una respuesta de un
 	// organismo; MaxTexto, el largo máximo (caracteres) de cada texto que se
@@ -101,6 +107,10 @@ func (o *Opciones) completar() {
 	def(&o.VidaSesion, 10*time.Minute)
 	defi(&o.MaxSesiones, 256)
 	def(&o.VidaCatalogo, 5*time.Minute)
+	if o.VidaCache == 0 {
+		o.VidaCache = 2 * time.Minute
+	}
+	defi(&o.MaxCache, 1024)
 	defi(&o.MaxRespuesta, 1<<20)
 	defi(&o.MaxTexto, 2000)
 	defi(&o.MaxOrganismosBusqueda, 20)
@@ -482,6 +492,12 @@ func (r *Router) Llamar(ctx context.Context, organismo, herramienta string, args
 	if cl != lectura {
 		timeout = r.opts.TimeoutEscritura
 	}
+	claveCache, recordable := r.cache.clave(o.ID, herramienta, args)
+	if recordable {
+		if res, ok := r.cache.leer(claveCache); ok {
+			return res, nil
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -535,6 +551,9 @@ func (r *Router) Llamar(ctx context.Context, organismo, herramienta string, args
 		switch {
 		case err == nil:
 			r.anotar(o, true)
+			if recordable {
+				r.cache.guardar(claveCache, res)
+			}
 			return res, nil
 		case contesto:
 			r.anotar(o, true) // el organismo contestó: está vivo

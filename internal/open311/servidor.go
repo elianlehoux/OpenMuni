@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime"
@@ -42,6 +43,37 @@ type Fuente interface {
 type Integracion struct {
 	Nombre string
 	Clave  string
+}
+
+// LargoMinimoClave de una api_key de integración.
+const LargoMinimoClave = 24
+
+var nombreIntegracion = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+
+// LeerIntegraciones interpreta "nombre:clave,nombre2:clave2" (la variable
+// OPENMUNI_OPEN311_CLAVES). Las claves tienen que ser largas y únicas.
+func LeerIntegraciones(v string) ([]Integracion, error) {
+	var out []Integracion
+	vistas := map[string]bool{}
+	for _, par := range strings.Split(v, ",") {
+		par = strings.TrimSpace(par)
+		if par == "" {
+			continue
+		}
+		n, c, ok := strings.Cut(par, ":")
+		if !ok || !nombreIntegracion.MatchString(n) {
+			return nil, fmt.Errorf("integración Open311 %q: se espera nombre:clave, con el nombre en minúsculas", n)
+		}
+		if len(c) < LargoMinimoClave {
+			return nil, fmt.Errorf("integración Open311 %q: la clave tiene que tener al menos %d caracteres", n, LargoMinimoClave)
+		}
+		if vistas[n] || vistas["\x00"+c] {
+			return nil, fmt.Errorf("integración Open311 %q: nombre o clave repetidos", n)
+		}
+		vistas[n], vistas["\x00"+c] = true, true
+		out = append(out, Integracion{Nombre: n, Clave: c})
+	}
+	return out, nil
 }
 
 // Opciones de la fachada.

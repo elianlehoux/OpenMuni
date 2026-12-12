@@ -10,6 +10,14 @@
 //	OPENMUNI_CLAVE_CERTIFICADOS  clave HMAC de los códigos de verificación de los
 //	                             certificados de libre deuda, de al menos 32 caracteres
 //	                             (vacía: una al azar, guardada en la base)
+//	OPENMUNI_OPEN311_CLAVES      integraciones Open311 autorizadas a cargar reclamos:
+//	                             "nombre:clave,nombre2:clave2" (claves de 24+ caracteres)
+//	OPENMUNI_CLAVE_METRICAS      protege /metricas con "Authorization: Bearer ..." (opcional)
+//
+// Además, cada bandera se puede dar como variable: -url-publica es
+// OPENMUNI_URL_PUBLICA, -db es OPENMUNI_DB, etc. (la línea de comandos gana).
+// Los registros salen en JSON por la salida de errores, con el id de pedido
+// y los DNI, emails y teléfonos enmascarados.
 package main
 
 import (
@@ -23,6 +31,10 @@ import (
 	"syscall"
 	"time"
 
+	"openmuni/internal/entorno"
+	"openmuni/internal/observabilidad"
+	"openmuni/internal/open311"
+	"openmuni/internal/perfil"
 	"openmuni/internal/plataforma"
 )
 
@@ -34,17 +46,24 @@ func main() {
 	tasa := flag.Float64("tasa", plataforma.TasaPorDefecto, "pedidos por segundo por IP en /api/v1 y /mcp (negativo: sin límite)")
 	rafaga := flag.Int("rafaga", plataforma.RafagaPorDefecto, "ráfaga de pedidos permitida por IP")
 	proxy := flag.Bool("detras-de-proxy", false, "tomar la IP del cliente de X-Forwarded-For y marcar la cookie del panel como Secure")
-	urlPublica := flag.String("url-publica", "", "dirección pública de la plataforma (https://...), para los links de pago y de verificación de certificados")
+	urlPublica := flag.String("url-publica", "", "dirección pública de la plataforma (https://...), para los links de pago, certificados, calendarios y Open311")
+	contacto := flag.String("contacto", "", "email institucional que se publica en Open311, datos abiertos y el descriptor público")
+	nivel := flag.String("nivel-log", "info", "nivel de registro: debug, info, warn o error")
 	flag.Parse()
+	if err := entorno.Aplicar(flag.CommandLine, os.LookupEnv); err != nil {
+		slog.Error("configuración inválida", "error", err)
+		os.Exit(2)
+	}
 
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := correr(log, *semilla, *base, *dir, *zona, *urlPublica, *tasa, *rafaga, *proxy); err != nil {
+	log := observabilidad.NuevoLogger(os.Stderr, "plataforma", perfil.Version, observabilidad.NivelDe(*nivel))
+	slog.SetDefault(log)
+	if err := correr(log, *semilla, *base, *dir, *zona, *urlPublica, *contacto, *tasa, *rafaga, *proxy); err != nil {
 		log.Error("la plataforma se detuvo", "error", err)
 		os.Exit(1)
 	}
 }
 
-func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica string, tasa float64, rafaga int, proxy bool) error {
+func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica, contacto string, tasa float64, rafaga int, proxy bool) error {
 	clave := os.Getenv("OPENMUNI_CLAVE_GESTION")
 	if clave == "" {
 		log.Warn("OPENMUNI_CLAVE_GESTION vacía: la API de gestión y el panel quedan cerrados")
@@ -54,6 +73,11 @@ func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica string, tasa 
 		log.Warn("OPENMUNI_CLAVE_CONFIRMACION vacía: los tokens de confirmación no sobreviven a un reinicio ni sirven entre réplicas")
 	} else if len(claveConf) < 32 {
 		return errors.New("OPENMUNI_CLAVE_CONFIRMACION tiene que tener al menos 32 caracteres")
+	}
+
+	integraciones, err := open311.LeerIntegraciones(os.Getenv("OPENMUNI_OPEN311_CLAVES"))
+	if err != nil {
+		return err
 	}
 
 	sem, err := plataforma.LeerSemilla(semilla)
@@ -78,7 +102,9 @@ func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica string, tasa 
 	}
 
 	h := plataforma.APICon(s, plataforma.Config{ClaveGestion: clave, ClaveConfirmacion: []byte(claveConf),
-		Tasa: tasa, Rafaga: rafaga, ConfiarProxy: proxy, CookieSegura: proxy, Registro: log})
+		Tasa: tasa, Rafaga: rafaga, ConfiarProxy: proxy, CookieSegura: proxy, Registro: log,
+		Observador: observabilidad.Nuevo("plataforma", perfil.Version, log),
+		Interop: plataforma.Interop{Open311: integraciones, Contacto: contacto, ClaveMetricas: os.Getenv("OPENMUNI_CLAVE_METRICAS")}})
 	srv := &http.Server{
 		Addr:              dir,
 		Handler:           h,

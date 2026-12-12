@@ -39,6 +39,10 @@ type Organismo struct {
 	// que el router acepta reenviar con usar_herramienta. Las que no están en
 	// esta lista no se ofrecen ni se ejecutan.
 	Extensiones []string `yaml:"extensiones,omitempty" json:"-"`
+	// CodigoINDEC y Contacto (email institucional) vienen del descriptor
+	// público del organismo (federado.go).
+	CodigoINDEC string `yaml:"codigo_indec,omitempty" json:"codigo_indec,omitempty"`
+	Contacto    string `yaml:"contacto,omitempty" json:"contacto,omitempty"`
 }
 
 // Registro es la lista de organismos conectados.
