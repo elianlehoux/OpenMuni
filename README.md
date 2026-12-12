@@ -91,6 +91,25 @@ Con `-ia`, además le pide a Claude que revise la propuesta (necesita `ant auth 
 
 El ejemplo completo está en [conectores/](conectores/): la propuesta generada para el sistema simulado de Villa Ejemplo y la versión revisada. Con `make mapear-ejemplo` se vuelve a generar.
 
+## Conformidad
+
+`openmuni-conformidad` prueba si un servidor MCP cumple el perfil municipal: la plataforma, un adaptador con su conector o una implementación propia. Corre por MCP la misma suite de contrato que usan las pruebas (`internal/conformidad`) y muestra OK, FALLA u OMITIDO por punto (un punto se omite si el organismo no ofrece esa función).
+
+```bash
+# Solo lectura y vistas previas: no cambia nada en el organismo.
+go run ./cmd/openmuni-conformidad -url http://localhost:8080/mcp
+
+# Circuito completo: crea un reclamo de prueba, inicia un trámite y reserva y
+# cancela un turno. Solo contra un entorno de prueba.
+go run ./cmd/openmuni-conformidad -url http://localhost:8080/mcp -escribir
+
+# Si el organismo no permite iniciar trámites, un expediente existente y su DNI
+# sirven para probar consultar_expediente.
+go run ./cmd/openmuni-conformidad -url http://localhost:8084/mcp -expediente 2026-0815 -dni 28111222
+```
+
+Sale con 0 si no hubo fallas y con 1 si algún punto falló, así que sirve en CI. Desde Go: `conformidad.ProbarContrato(t, urlMCP)`.
+
 ## Programas
 
 | Comando | Qué hace |
@@ -99,6 +118,7 @@ El ejemplo completo está en [conectores/](conectores/): la propuesta generada p
 | `openmuni-plataforma` | Plataforma de un municipio: API REST, panel de gestión y MCP |
 | `openmuni-adaptador` | Expone un sistema existente con el perfil MCP a partir de un conector YAML |
 | `openmuni-mapear` | Genera el conector de un sistema existente |
+| `openmuni-conformidad` | Prueba si un servidor MCP cumple el perfil municipal |
 | `openmuni-demo` | Todo junto, con el recorrido de ejemplo |
 | `sistema-legado` | Sistema municipal "viejo" simulado, para probar el adaptador |
 
