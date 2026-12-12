@@ -92,12 +92,15 @@ func APICon(s *Store, cfg Config) http.Handler {
 
 	pub := http.NewServeMux()
 	a.rutasPublicas(pub)
+	a.rutasPublicasModulos(pub)
 	m.Handle("/api/v1/", conLimite(lim, cfg.ConfiarProxy, conCuerpoMaximo(cfg.MaxCuerpo, pub)))
 
 	g := http.NewServeMux()
 	a.rutasGestion(g)
+	a.rutasGestionModulos(g)
 	m.Handle("/api/gestion/", conCuerpoMaximo(cfg.MaxCuerpo, acc.exigir(g)))
 	acc.rutasPanel(m, s)
+	a.rutasPaginasModulos(m, lim, cfg.ConfiarProxy)
 	return conCabecerasSeguras(m)
 }
 
