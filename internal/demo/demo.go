@@ -77,44 +77,15 @@ func Levantar(ctx context.Context, raiz string) (*Entorno, error) {
 	}
 
 	// Villa Ejemplo: sistema viejo + conector generado en el momento.
-	dir, err := os.MkdirTemp("", "openmuni-demo-")
+	v, err := LevantarVillaEjemplo(ctx)
 	if err != nil {
 		e.Cerrar()
 		return nil, err
 	}
-	e.cierres = append(e.cierres, func() { os.RemoveAll(dir) })
-	db := filepath.Join(dir, "legado.db")
-	sis, err := legado.Abrir(db)
-	if err != nil {
-		e.Cerrar()
-		return nil, err
-	}
-	viejo := httptest.NewServer(sis.Handler())
-	e.cierres = append(e.cierres, func() { viejo.Close(); sis.Cerrar() })
-	rel, err := mapeo.Relevar(ctx, mapeo.Origenes{OpenAPI: viejo.URL + "/openapi.json", SQLite: db,
-		HTML: []string{viejo.URL + "/portal/municipio"}}, nil)
-	if err != nil {
-		e.Cerrar()
-		return nil, err
-	}
-	muni := perfil.Municipio{ID: "villa-ejemplo", Nombre: "Municipalidad de Villa Ejemplo (sistema existente, simulado)",
-		Provincia: "Entre Ríos", Aviso: "Datos de ejemplo para demostración."}
-	c, inf := mapeo.Generar(mapeo.Entrada{Organismo: muni, API: rel.API, BaseAPI: viejo.URL,
-		Tablas: rel.Tablas, DSN: "file:" + db + "?mode=ro", Paginas: rel.Paginas})
-	e.Informe = inf
-	if e.Conector, err = mapeo.YAML(c, inf, "demo"); err != nil {
-		e.Cerrar()
-		return nil, err
-	}
-	b, err := adaptador.Nuevo(c, nil)
-	if err != nil {
-		e.Cerrar()
-		return nil, err
-	}
-	ad := httptest.NewServer(perfil.Handler(perfil.NuevoServidor(b, muni.ID)))
-	e.cierres = append(e.cierres, func() { ad.Close(); b.Cerrar() })
-	orgs = append(orgs, router.Organismo{ID: muni.ID, Nombre: muni.Nombre, Nivel: router.Municipal, Provincia: "Entre Ríos",
-		Localidades: []string{"Villa Ejemplo"}, MCP: ad.URL + "/mcp", Conector: "adaptador"})
+	e.cierres = append(e.cierres, v.Cerrar)
+	e.Conector, e.Informe = v.Conector, v.Informe
+	orgs = append(orgs, router.Organismo{ID: v.Municipio.ID, Nombre: v.Municipio.Nombre, Nivel: router.Municipal, Provincia: "Entre Ríos",
+		Localidades: []string{"Villa Ejemplo"}, MCP: v.URLMCP, Conector: "adaptador"})
 
 	reg, err := router.NuevoRegistro(orgs...)
 	if err != nil {
@@ -124,6 +95,74 @@ func Levantar(ctx context.Context, raiz string) (*Entorno, error) {
 	e.Router = router.Nuevo(reg, router.Opciones{})
 	e.cierres = append(e.cierres, e.Router.Cerrar)
 	return e, nil
+}
+
+// Villa es el municipio de ejemplo con un sistema viejo (simulado) enchufado
+// por el adaptador, con un conector que genera openmuni-mapear en el momento.
+type Villa struct {
+	Municipio perfil.Municipio
+	URLMCP    string // servidor MCP del adaptador
+	URLViejo  string // API, portal y OpenAPI del sistema viejo
+	BaseDatos string // archivo SQLite de expedientes del sistema viejo
+	Conector  []byte
+	Informe   mapeo.Informe
+	cierres   []func()
+}
+
+// Cerrar apaga el adaptador y el sistema viejo y borra sus archivos.
+func (v *Villa) Cerrar() {
+	for i := len(v.cierres) - 1; i >= 0; i-- {
+		v.cierres[i]()
+	}
+}
+
+// Datos de Villa Ejemplo que ya trae el sistema viejo simulado.
+const (
+	ExpedienteVilla    = "2026-0815"
+	DNIExpedienteVilla = "28111222"
+)
+
+// LevantarVillaEjemplo arranca el sistema viejo simulado, lo releva, genera
+// el conector y lo sirve por MCP con el adaptador.
+func LevantarVillaEjemplo(ctx context.Context) (*Villa, error) {
+	v := &Villa{Municipio: perfil.Municipio{ID: "villa-ejemplo", Nombre: "Municipalidad de Villa Ejemplo (sistema existente, simulado)",
+		Provincia: "Entre Ríos", Aviso: "Datos de ejemplo para demostración."}}
+	dir, err := os.MkdirTemp("", "openmuni-demo-")
+	if err != nil {
+		return nil, err
+	}
+	v.cierres = append(v.cierres, func() { os.RemoveAll(dir) })
+	v.BaseDatos = filepath.Join(dir, "legado.db")
+	sis, err := legado.Abrir(v.BaseDatos)
+	if err != nil {
+		v.Cerrar()
+		return nil, err
+	}
+	viejo := httptest.NewServer(sis.Handler())
+	v.cierres = append(v.cierres, func() { viejo.Close(); sis.Cerrar() })
+	v.URLViejo = viejo.URL
+	rel, err := mapeo.Relevar(ctx, mapeo.Origenes{OpenAPI: viejo.URL + "/openapi.json", SQLite: v.BaseDatos,
+		HTML: []string{viejo.URL + "/portal/municipio"}}, nil)
+	if err != nil {
+		v.Cerrar()
+		return nil, err
+	}
+	c, inf := mapeo.Generar(mapeo.Entrada{Organismo: v.Municipio, API: rel.API, BaseAPI: viejo.URL,
+		Tablas: rel.Tablas, DSN: "file:" + v.BaseDatos + "?mode=ro", Paginas: rel.Paginas})
+	v.Informe = inf
+	if v.Conector, err = mapeo.YAML(c, inf, "demo"); err != nil {
+		v.Cerrar()
+		return nil, err
+	}
+	b, err := adaptador.Nuevo(c, nil)
+	if err != nil {
+		v.Cerrar()
+		return nil, err
+	}
+	ad := httptest.NewServer(perfil.Handler(perfil.NuevoServidor(b, v.Municipio.ID)))
+	v.cierres = append(v.cierres, func() { ad.Close(); b.Cerrar() })
+	v.URLMCP = ad.URL + "/mcp"
+	return v, nil
 }
 
 // Handler expone el router por HTTP (MCP en /mcp).
