@@ -44,7 +44,16 @@ func (s *Store) ServiciosTurnos(ctx context.Context) ([]perfil.ServicioTurno, er
 		}
 		out = append(out, v)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i := range out {
+		if _, err := extenderServicio(ctx, s.db, &out[i]); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 type agenda struct {
@@ -52,6 +61,7 @@ type agenda struct {
 	dias       map[time.Weekday]bool
 	desde, fin int // minutos desde la medianoche
 	capacidad  int
+	castracion bool
 }
 
 func (s *Store) agenda(ctx context.Context, c consultor, id string) (agenda, error) {
@@ -70,6 +80,9 @@ func (s *Store) agenda(ctx context.Context, c consultor, id string) (agenda, err
 		return a, err
 	}
 	a.Area, a.Direccion = area.String, dir.String
+	if a.castracion, err = extenderServicio(ctx, c, &a.ServicioTurno); err != nil {
+		return a, err
+	}
 	var ds []int
 	if err := json.Unmarshal([]byte(dias), &ds); err != nil {
 		return a, fmt.Errorf("días del servicio %q: %w", id, err)
@@ -186,12 +199,16 @@ func (s *Store) TurnosDisponibles(ctx context.Context, servicioID, desde, hasta 
 	if err != nil {
 		return nil, err
 	}
+	bloq, err := bloqueosAgenda(ctx, s.db, a.ID, d0, d1.AddDate(0, 0, 1))
+	if err != nil {
+		return nil, err
+	}
 	for dia := d0; !dia.After(d1); dia = time.Date(dia.Year(), dia.Month(), dia.Day()+1, 0, 0, 0, 0, s.loc) {
 		if _, f := fer[dia.Format(formatoDia)]; f {
 			continue
 		}
 		for _, t := range a.cupos(dia) {
-			if !t.After(ahora) {
+			if !t.After(ahora) || bloq.cubre(t, a.DuracionMin) != "" {
 				continue
 			}
 			k := t.Format(formatoCupo)
@@ -242,6 +259,12 @@ func errCupo(mensaje string) error {
 // dentro de la transacción que reserva (con tx), así nada cambia entre el
 // resumen y el "sí" sin que se note.
 func (s *Store) validarReserva(ctx context.Context, c consultor, in perfil.NuevaReserva) (reservaValida, error) {
+	return s.validarReservaExcluyendo(ctx, c, in, "")
+}
+
+// validarReservaExcluyendo es validarReserva sin contar el turno excluir
+// (el que se está reprogramando).
+func (s *Store) validarReservaExcluyendo(ctx context.Context, c consultor, in perfil.NuevaReserva, excluir string) (reservaValida, error) {
 	var r reservaValida
 	a, err := s.agenda(ctx, c, in.ServicioID)
 	if err != nil {
@@ -273,9 +296,12 @@ func (s *Store) validarReserva(ctx context.Context, c consultor, in perfil.Nueva
 	if !enGrilla {
 		return r, errCupo("ese horario no es un turno de la agenda de " + a.Nombre)
 	}
+	if err := s.validarExtrasReserva(ctx, c, a, t, in, excluir); err != nil {
+		return r, err
+	}
 	var ocupados int
 	plazas := map[int]bool{}
-	rows, err := c.QueryContext(ctx, `SELECT plaza FROM turnos WHERE servicio_id=? AND inicio=? AND estado='reservado'`, a.ID, in.Inicio)
+	rows, err := c.QueryContext(ctx, `SELECT plaza FROM turnos WHERE servicio_id=? AND inicio=? AND estado='reservado' AND codigo<>?`, a.ID, in.Inicio, excluir)
 	if err != nil {
 		return r, err
 	}
@@ -295,18 +321,8 @@ func (s *Store) validarReserva(ctx context.Context, c consultor, in perfil.Nueva
 	if ocupados >= a.capacidad {
 		return r, errCupo("ese horario ya está completo")
 	}
-	if in.Vecino.DNI != "" {
-		var ya string
-		err := c.QueryRowContext(ctx, `SELECT inicio FROM turnos WHERE servicio_id=? AND dni=? AND estado='reservado' AND inicio >= ? LIMIT 1`,
-			a.ID, in.Vecino.DNI, s.ahora().Format(formatoCupo)).Scan(&ya)
-		if err == nil {
-			return r, dominio.ErrRegla("turno_pendiente", "vecino.dni",
-				"esa persona ya tiene un turno pendiente en "+a.Nombre+" ("+textoInicio(ya, s.loc)+")",
-				"Contale al vecino que ya tiene un turno; si quiere cambiarlo, primero cancelá el anterior con cancelar_turno.")
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return r, err
-		}
+	if err := s.turnoPendiente(ctx, c, a, in, excluir); err != nil {
+		return r, err
 	}
 	for r.plaza = 0; plazas[r.plaza]; r.plaza++ {
 	}
@@ -352,8 +368,14 @@ func (s *Store) ReservarTurno(ctx context.Context, in perfil.NuevaReserva) (perf
 			TurnoReservado, s.marcaTiempo(), dominio.HuellaClave(secreto), r.plaza); err != nil {
 			return err
 		}
+		if err := completarTurno(ctx, tx, cod, n); err != nil {
+			return err
+		}
 		out = perfil.Turno{Codigo: cod, ServicioID: r.agenda.ID, Servicio: r.agenda.Nombre, Inicio: n.Inicio, Nombre: n.Vecino.Nombre,
 			Estado: TurnoReservado, Direccion: r.agenda.Direccion, Texto: dominio.FechaEnPalabras(r.inicio), ClaveSeguimiento: secreto}
+		if err := s.extenderTurno(ctx, tx, &out); err != nil {
+			return err
+		}
 		if err := s.purgar(ctx, tx); err != nil {
 			return err
 		}
@@ -377,9 +399,12 @@ func (s *Store) leerTurno(ctx context.Context, c consultor, codigo string) (fila
 	if errors.Is(err, sql.ErrNoRows) {
 		return f, errNoEncontrado("el turno")
 	}
+	if err != nil {
+		return f, err
+	}
 	f.turno.Direccion = dir.String
 	f.turno.Texto = textoInicio(f.turno.Inicio, s.loc)
-	return f, err
+	return f, s.extenderTurno(ctx, c, &f.turno)
 }
 
 // ConsultarTurnoTitular muestra el turno a quien acredita la clave de
@@ -439,6 +464,9 @@ func (s *Store) CancelarTurnoTitular(ctx context.Context, codigo string, c perfi
 			if ini, err := time.ParseInLocation(formatoCupo, t.Inicio, s.loc); err == nil && !ini.After(s.ahora()) {
 				return dominio.ErrRegla("turno_pasado", "codigo", "ese turno ya pasó y no se puede cancelar",
 					"Contale al vecino que el turno ya pasó; si necesita otro, usá turnos_disponibles.")
+			}
+			if err := s.dentroDelPlazoDeCambio(ctx, tx, t, "cancelar"); err != nil {
+				return err
 			}
 			res, err := tx.ExecContext(ctx, `UPDATE turnos SET estado=?, cancelado=? WHERE codigo=? AND estado=?`,
 				TurnoCancelado, s.marcaTiempo(), cod, TurnoReservado)

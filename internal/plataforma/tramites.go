@@ -152,8 +152,14 @@ func (s *Store) IniciarTramite(ctx context.Context, in perfil.NuevoTramite) (per
 			num, mov.Fecha, mov.Oficina, mov.Detalle); err != nil {
 			return err
 		}
+		if err := s.completarExpediente(ctx, tx, num, t, n.Vecino); err != nil {
+			return err
+		}
 		out = perfil.Expediente{Numero: num, Tramite: t.Nombre, Titular: n.Vecino.Nombre, Estado: "iniciado", AreaActual: area,
 			Creado: ahora, Movimientos: []perfil.Movimiento{mov}, ClaveSeguimiento: secreto}
+		if err := extenderExpediente(ctx, tx, &out); err != nil {
+			return err
+		}
 		if err := s.purgar(ctx, tx); err != nil {
 			return err
 		}
@@ -197,7 +203,10 @@ func (s *Store) ConsultarExpedienteTitular(ctx context.Context, numero string, c
 		}
 		e.AreaActual = area.String
 		e.Movimientos, err = movimientos(ctx, s.db, `SELECT fecha,oficina,detalle FROM movimientos_expediente WHERE numero=? ORDER BY id`, num)
-		return err
+		if err != nil {
+			return err
+		}
+		return extenderExpediente(ctx, s.db, &e)
 	})
 	return e, err
 }

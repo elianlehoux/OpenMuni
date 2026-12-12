@@ -419,8 +419,9 @@ func (s *Store) ListarOrdenes(ctx context.Context, reclamoNum string) ([]OrdenTr
 	return out, rows.Err()
 }
 
-// EstadosExpediente son los estados válidos de un expediente.
-var EstadosExpediente = []string{"iniciado", "en_curso", "en_revision", "observado", "aprobado", "rechazado", "finalizado", "archivado"}
+// EstadosExpediente son los estados válidos de un expediente (en_curso se
+// acepta como alias de en_revision).
+var EstadosExpediente = perfil.EstadosExpediente
 
 func faltaExpediente(numero string) error {
 	return dominio.ErrFaltante("expediente_inexistente", fmt.Sprintf("no existe el expediente %q", numero), "Revisá el número.")
@@ -433,9 +434,10 @@ func (s *Store) MoverExpediente(ctx context.Context, numero, area, estado, detal
 	if !ok {
 		return faltaExpediente(numero)
 	}
+	estado = estadoExpediente(estado)
 	if estado != "" && !slices.Contains(EstadosExpediente, estado) {
 		return dominio.ErrInvalido("estado_invalido", "estado", fmt.Sprintf("el estado %q no existe", estado),
-			"Usá uno de: iniciado, en_curso, en_revision, observado, aprobado, rechazado, finalizado, archivado.")
+			"Usá uno de: iniciado, en_revision, observado, aprobado, rechazado, finalizado, archivado.")
 	}
 	area, err := dominio.Linea("area", area, false, dominio.MaxNombre)
 	if err != nil {
@@ -445,17 +447,28 @@ func (s *Store) MoverExpediente(ctx context.Context, numero, area, estado, detal
 		return err
 	}
 	return s.escribir(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE expedientes SET area_actual=COALESCE(NULLIF(?,''),area_actual),
-			estado=COALESCE(NULLIF(?,''),estado) WHERE numero=?`, area, estado, num)
-		if err != nil {
+		var actual string
+		if err := tx.QueryRowContext(ctx, `SELECT estado FROM expedientes WHERE numero=?`, num).Scan(&actual); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return faltaExpediente(num)
+			}
 			return err
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return faltaExpediente(num)
+		if area != "" {
+			if _, err := tx.ExecContext(ctx, `UPDATE expedientes SET area_actual=? WHERE numero=?`, area, num); err != nil {
+				return err
+			}
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO movimientos_expediente(numero,fecha,oficina,detalle) VALUES(?,?,?,?)`,
-			num, s.marcaTiempo(), area, detalle)
-		return err
+		if estado != "" && estado != estadoExpediente(actual) {
+			if estado == ExpObservado {
+				if _, err := tx.ExecContext(ctx, `INSERT INTO observaciones_expediente(numero,area,texto,creada) VALUES(?,?,?,?)`,
+					num, area, detalle, s.marcaTiempo()); err != nil {
+					return err
+				}
+			}
+			return s.cambiarEstadoExpediente(ctx, tx, num, estado, area, detalle)
+		}
+		return movimiento(ctx, tx, num, s.marcaTiempo(), area, detalle)
 	})
 }
 

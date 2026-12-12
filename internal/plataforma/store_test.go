@@ -147,11 +147,18 @@ func TestExpedienteProtegidoPorDNI(t *testing.T) {
 	if _, err := s.ConsultarExpediente(ctx, e.Numero, "11111111"); !errors.Is(err, perfil.ErrNoEncontrado) {
 		t.Fatal("otro DNI no debería ver el expediente")
 	}
+	// El flujo es cerrado: de iniciado no se salta a aprobado.
+	if err := s.MoverExpediente(ctx, e.Numero, "Zoonosis", "aprobado", "Mascota registrada"); codigo(err) != "transicion_invalida" {
+		t.Fatalf("iniciado → aprobado debería ser inválido: %v", err)
+	}
+	if err := s.MoverExpediente(ctx, e.Numero, "Zoonosis", "en_revision", "En revisión"); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.MoverExpediente(ctx, e.Numero, "Zoonosis", "aprobado", "Mascota registrada"); err != nil {
 		t.Fatal(err)
 	}
 	e, _ = s.ConsultarExpediente(ctx, e.Numero, vecina.DNI)
-	if e.Estado != "aprobado" || len(e.Movimientos) != 2 {
+	if e.Estado != "aprobado" || len(e.Movimientos) != 3 {
 		t.Fatalf("expediente inesperado: %+v", e)
 	}
 }
