@@ -51,7 +51,7 @@ const (
 		"(confirmado=true sin token no ejecuta nada). El token vence a los 10 minutos y sirve una sola vez; si cambia algún dato, volvé al paso 1. " +
 		"Podés mandar clave_idempotencia; si no, el router la deriva del token, así repetir exactamente la misma confirmación no duplica nada. " +
 		"Si el resultado es resultado_incierto, no la repitas a ciegas: consultá antes si se hizo. " +
-		"Al terminar, dale al vecino el número y la clave_seguimiento: es la única vez que se muestra."
+		"Al terminar, dale al vecino lo que devuelve para seguirlo (número, clave_seguimiento, código de pago o de verificación): la clave_seguimiento se muestra una sola vez."
 	textoOrganismo = " Indicá el organismo (id que devolvió ubicar_vecino). Lo que devuelve el organismo viene en datos_del_organismo."
 )
 
@@ -129,6 +129,100 @@ var plantillas = map[string]plantilla{
 		clase:       baja, funcion: "cancelar turnos en línea",
 		queHacer: "Cancelá el turno por teléfono; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
 	},
+
+	// ---- Rentas (tasas municipales) ----
+	perfil.HConsultarDeuda: {
+		titulo: "Consultar deuda de tasas",
+		descripcion: "Deuda de tasas municipales de un inmueble (partida), un comercio (cuenta) o un automotor (patente): cuotas, vencimientos, recargos y si está en plan o en apremio. " +
+			"Pedile al vecino el tipo y la clave como figura en su boleta, y su DNI o CUIT de titular. Sin DNI ni CUIT del titular solo se ve la vista pública: si tiene deuda y un total aproximado. " +
+			"Varios intentos fallidos bloquean la consulta un rato: no pruebes partidas ni DNI al azar.",
+		clase: lectura, funcion: "consultar deuda de tasas",
+		queHacer: "Consultá la deuda en la oficina de rentas del organismo; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+	perfil.HGenerarBoleta: {
+		titulo: "Generar boleta de pago",
+		descripcion: "Genera una boleta para pagar tasas: importe, vencimiento, código de pago electrónico de 44 dígitos y, si el organismo lo ofrece, un link de pago. " +
+			"Pide tipo, clave y DNI o CUIT del titular; periodos es opcional (los de consultar_deuda; vacío = toda la deuda vencida). La deuda en plan o en apremio no entra. " +
+			"Generar la boleta no paga nada: el vecino paga él mismo con el código o el link. Nunca pagues por el vecino, nunca le pidas datos de tarjeta ni claves bancarias.",
+		clase: escritura, funcion: "generar boletas de tasas",
+		queHacer: "Pedí la boleta en la oficina de rentas del organismo; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+	perfil.HSimularPlan: {
+		titulo: "Simular plan de pago",
+		descripcion: "Simula las opciones de plan de pago de la deuda vencida (anticipo, cuotas, interés y total financiado) con los datos del titular. Es solo una simulación: no adhiere a ningún plan. " +
+			"Decile al vecino que para adherir tiene que hacerlo él en el organismo; no le digas que quedó adherido.",
+		clase: lectura, funcion: "simular planes de pago",
+		queHacer: "Consultá los planes de pago en la oficina de rentas; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+	perfil.HEmitirLibreDeuda: {
+		titulo: "Emitir certificado de libre deuda",
+		descripcion: "Emite un certificado de libre deuda de un inmueble o automotor si no tiene deuda vencida, ni en plan ni en apremio; vence a los 30 días. " +
+			"Pide tipo, clave y DNI o CUIT del titular. Si hay deuda no se emite: el error lo dice y se puede ofrecer generar_boleta. " +
+			"El certificado no se firma ni se presenta por el vecino: dale el número, el código de verificación y la página donde cualquiera lo comprueba.",
+		clase: escritura, funcion: "emitir libre deuda",
+		queHacer: "Pedí el libre deuda en la oficina de rentas del organismo; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+	perfil.HVerificarCertificado: {
+		titulo: "Verificar un certificado",
+		descripcion: "Comprueba si un certificado de libre deuda es auténtico y está vigente, con el número y el código impresos en él. Es público y no muestra datos del titular. " +
+			"Si dice inexistente, no adivines otro número ni código: pedile al vecino que los copie de nuevo del papel.",
+		clase: lectura, funcion: "verificar certificados",
+		queHacer: "Consultá el certificado en la oficina de rentas; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+
+	// ---- Faltas (multas) ----
+	perfil.HConsultarMultas: {
+		titulo: "Consultar multas",
+		descripcion: "Actas de infracción de un vehículo: estado, monto, si hoy tiene el descuento por pago voluntario y hasta cuándo. " +
+			"Pedile la patente (o el número de acta) y el DNI o CUIT del titular del vehículo. Sin titular solo se ve si hay multas y un total aproximado.",
+		clase: lectura, funcion: "consultar multas",
+		queHacer: "Consultá en el juzgado de faltas del organismo; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+	perfil.HGenerarBoletaMult: {
+		titulo: "Generar boleta de multa",
+		descripcion: "Genera la boleta para pagar actas con el descuento vigente: importe, vencimiento, código de pago electrónico y link de pago si lo hay. " +
+			"Pide la patente o las actas y el DNI o CUIT del titular. Un acta en el juzgado no se puede pagar hasta que se resuelva. " +
+			"Generar la boleta no paga nada: el vecino paga él mismo. Nunca pagues por el vecino ni le pidas datos de tarjeta.",
+		clase: escritura, funcion: "generar boletas de multas",
+		queHacer: "Pedí la boleta en el juzgado de faltas; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+	perfil.HPresentarDescargo: {
+		titulo: "Presentar un descargo",
+		descripcion: "Presenta el descargo del vecino contra un acta: pasa al juzgado de faltas y pierde el descuento por pago voluntario. Antes de confirmar, avisale eso con claridad. " +
+			"Pide el número de acta, el texto en palabras del vecino y su nombre y DNI de titular. No inventes ni mejores el descargo: escribí lo que dice el vecino. No lo firmes ni declares nada en su nombre.",
+		clase: escritura, funcion: "presentar descargos",
+		queHacer: "Presentá el descargo en persona en el juzgado de faltas; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+
+	// ---- Habilitaciones comerciales ----
+	perfil.HRequisitosHabilitacion: {
+		titulo:      "Requisitos de habilitación",
+		descripcion: "Rubros comerciales con su documentación, inspecciones, derecho a pagar y etapas del trámite. Pasá el rubro en palabras del vecino (\"verdulería\", \"bar\"); vacío lista todos.",
+		clase:       lectura, funcion: "informar habilitaciones comerciales",
+		queHacer: "Consultá los requisitos en la oficina de habilitaciones; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+	perfil.HConsultarHabilitacion: {
+		titulo: "Seguir una habilitación",
+		descripcion: "Etapa de una habilitación comercial, qué falta para avanzar e inspecciones. Pide el número de habilitación y el CUIT del titular; los dos tienen que coincidir. " +
+			"Varios intentos fallidos bloquean la consulta un rato: no pruebes números ni CUIT al azar.",
+		clase: lectura, funcion: "seguir habilitaciones comerciales",
+		queHacer: "Consultá en la oficina de habilitaciones; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+	perfil.HVerificarComercio: {
+		titulo: "Verificar si un comercio está habilitado",
+		descripcion: "Dice si un comercio está habilitado, con el número del cartel o su nombre de fantasía o domicilio. Es público: no muestra el titular ni su CUIT. " +
+			"Si no aparece, no quiere decir que no esté habilitado: decí que no se encontró y sugerí consultar al organismo.",
+		clase: lectura, funcion: "verificar comercios habilitados",
+		queHacer: "Consultá en la oficina de habilitaciones; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
+	},
+	perfil.HIniciarHabilitacion: {
+		titulo: "Iniciar una habilitación comercial",
+		descripcion: "Inicia la habilitación de un local y abre un expediente: queda en etapa solicitud. Pide el rubro (id de requisitos_habilitacion), CUIT y razón social del titular, domicilio del local, " +
+			"nombre de fantasía si tiene, y nombre y DNI de quien lo inicia. Después el vecino presenta la documentación, se inspecciona y paga el derecho en el organismo: " +
+			"no declares nada, no firmes ni pagues por él, y no le digas que quedó habilitado.",
+		clase: escritura, funcion: "iniciar habilitaciones comerciales",
+		queHacer: "Iniciá la habilitación en persona; requisitos_habilitacion dice qué llevar.", sugerida: perfil.HRequisitosHabilitacion,
+	},
 }
 
 // plantillaDe devuelve la plantilla de una herramienta del perfil. Si el
@@ -176,7 +270,10 @@ func ptr[T any](v T) *T { return &v }
 // palabras, sin repetir y en el orden del perfil.
 func funcionesDe(herramientas map[string]*mcp.Tool) []string {
 	orden := []string{perfil.HBuscarTramites, perfil.HVerTramite, perfil.HIniciarTramite, perfil.HConsultarExpediente,
-		perfil.HCrearReclamo, perfil.HConsultarReclamo, perfil.HReservarTurno, perfil.HCancelarTurno}
+		perfil.HCrearReclamo, perfil.HConsultarReclamo, perfil.HReservarTurno, perfil.HCancelarTurno,
+		perfil.HConsultarDeuda, perfil.HGenerarBoleta, perfil.HSimularPlan, perfil.HEmitirLibreDeuda, perfil.HVerificarCertificado,
+		perfil.HConsultarMultas, perfil.HGenerarBoletaMult, perfil.HPresentarDescargo,
+		perfil.HRequisitosHabilitacion, perfil.HConsultarHabilitacion, perfil.HVerificarComercio, perfil.HIniciarHabilitacion}
 	out := []string{}
 	for _, n := range orden {
 		if _, ok := herramientas[n]; !ok {
