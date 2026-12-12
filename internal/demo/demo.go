@@ -227,11 +227,14 @@ func (p *paso) llamar(ctx context.Context, herramienta string, args map[string]a
 		return errorHerramienta(txt)
 	}
 	b, _ := json.Marshal(res.StructuredContent)
-	// Las herramientas del perfil devuelven lo del organismo envuelto.
+	// Las herramientas del perfil devuelven lo del organismo envuelto; las
+	// propias del router (buscar_tramites, consultar_seguimiento) se leen
+	// enteras.
 	var env struct {
 		Datos json.RawMessage `json:"datos_del_organismo"`
 	}
-	if json.Unmarshal(b, &env) == nil && len(env.Datos) > 0 && herramienta != "buscar_tramites" {
+	propia := herramienta == "buscar_tramites" || herramienta == router.HConsultarSeguimiento
+	if json.Unmarshal(b, &env) == nil && len(env.Datos) > 0 && !propia {
 		b = env.Datos
 	}
 	return json.Unmarshal(b, out)
@@ -324,6 +327,62 @@ func Guion(ctx context.Context, cs *mcp.ClientSession, w io.Writer) error {
 		return errors.New("no se creó el reclamo")
 	}
 	fmt.Fprintf(w, "   reclamo %s, estado %s (con clave de seguimiento para ver el detalle)\n", r1.Reclamo.Numero, r1.Reclamo.Estado)
+
+	p.titulo("Más tarde pregunta \"¿cómo va mi reclamo?\" solo con el número")
+	var seg struct {
+		Seguimiento router.Seguimiento `json:"seguimiento"`
+	}
+	if err := p.llamar(ctx, router.HConsultarSeguimiento, map[string]any{"numero": r1.Reclamo.Numero, "localidad": "Puiggari"}, &seg); err != nil {
+		return err
+	}
+	if seg.Seguimiento.EnPalabras == "" {
+		return errors.New("consultar_seguimiento no explicó el estado")
+	}
+	fmt.Fprintf(w, "   %s: %s\n   próximo paso: %s\n", seg.Seguimiento.Numero, seg.Seguimiento.EnPalabras, seg.Seguimiento.ProximoPaso)
+
+	p.titulo("Pregunta qué día pasa la basura y qué farmacia está de turno")
+	var basura perfil.Recoleccion
+	if err := p.llamar(ctx, perfil.HRecoleccion, map[string]any{"organismo": "libertador-san-martin", "barrio": "Puiggari"}, &basura); err != nil {
+		return err
+	}
+	fmt.Fprintf(w, "   zona %s, calendario en %s\n", basura.Zona, basura.Calendario)
+	for i, x := range basura.Proximas {
+		if i == 3 {
+			break
+		}
+		nota := ""
+		if x.Nota != "" {
+			nota = " (" + x.Nota + ")"
+		}
+		fmt.Fprintf(w, "   %s: %s de %s a %s%s\n", x.Texto, x.Tipo, x.Desde, x.Hasta, nota)
+	}
+	var farm struct {
+		Farmacias []perfil.FarmaciaTurno `json:"farmacias"`
+	}
+	if err := p.llamar(ctx, perfil.HFarmacias, map[string]any{"organismo": "libertador-san-martin"}, &farm); err != nil {
+		return err
+	}
+	if len(farm.Farmacias) == 0 {
+		fmt.Fprintln(w, "   el municipio no tiene cargado el turno de farmacias para hoy (el router no inventa uno)")
+	}
+	for _, f := range farm.Farmacias {
+		fmt.Fprintf(w, "   %s, %s (%s)\n", f.Nombre, f.Direccion, f.Horario)
+	}
+
+	p.titulo("Busca si alguien encontró un perro (el contacto solo aparece si quien reportó lo autorizó)")
+	var perdidas struct {
+		Reportes []perfil.ReporteMascota `json:"reportes"`
+	}
+	if err := p.llamar(ctx, perfil.HBuscarPerdidas, map[string]any{"organismo": "libertador-san-martin", "especie": "perro"}, &perdidas); err != nil {
+		return err
+	}
+	for _, m := range perdidas.Reportes {
+		contacto := m.Contacto
+		if contacto == "" {
+			contacto = "sin contacto público: " + m.ComoContactar
+		}
+		fmt.Fprintf(w, "   %s %s en %s: %s\n", m.Numero, m.Tipo, m.Zona, contacto)
+	}
 
 	p.titulo("Consulta un expediente en Villa Ejemplo, que tiene un sistema viejo enchufado con un conector generado")
 	var ex struct {
