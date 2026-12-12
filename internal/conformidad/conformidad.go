@@ -161,6 +161,8 @@ type suite struct {
 	info perfil.Municipio
 	// expediente propio (si se pudo iniciar un trámite) o el de Opciones.
 	expediente, dniExpediente, claveExpediente string
+	// reclamo creado en reclamos_escritura (solo con Escribir).
+	reclamo, claveReclamo string
 }
 
 type punto struct {

@@ -31,6 +31,8 @@ var puntos = []definicion{
 	{"turnos", "turnos en dos pasos; solo el titular cancela", "turnos", probarTurnos},
 }
 
+func init() { puntos = append(puntos, puntosServicios...) }
+
 // grupos de herramientas del perfil, en el orden de perfil.Capacidades.Lista.
 var grupos = []struct {
 	nombre       string
@@ -59,7 +61,7 @@ func probarHerramientas(s *suite, p *punto) {
 			p.Errorf("%s no tiene anotaciones", h.Name)
 			continue
 		}
-		esEscritura := slices.Contains(escrituras, h.Name)
+		esEscritura := slices.Contains(escrituras, h.Name) || slices.Contains(escriturasServicios, h.Name)
 		if h.Annotations.ReadOnlyHint == esEscritura {
 			p.Errorf("%s: readOnlyHint=%v, pero %s", h.Name, h.Annotations.ReadOnlyHint,
 				map[bool]string{true: "cambia datos", false: "solo lee"}[esEscritura])
@@ -92,6 +94,7 @@ func probarHerramientas(s *suite, p *punto) {
 			p.Errorf("grupo %s incompleto: publica %s pero falta %s", g.nombre, strings.Join(tiene, ", "), strings.Join(falta, ", "))
 		}
 	}
+	gruposServiciosPublicados(s, p, publicadas)
 	p.Notaf("grupos: %s", strings.Join(listaCaps(s.caps), ", "))
 }
 
@@ -463,6 +466,7 @@ func probarReclamoEscritura(s *suite, p *punto) {
 		p.errorEsperado("consultar_reclamo con una clave de seguimiento equivocada",
 			p.llamar(perfil.HConsultarReclamo, map[string]any{"numero": r.Numero, "clave_seguimiento": claveInventada}, nil))
 	}
+	s.reclamo, s.claveReclamo = r.Numero, r.ClaveSeguimiento
 	p.Notaf("reclamo %s creado", r.Numero)
 }
 
