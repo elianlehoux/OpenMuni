@@ -18,7 +18,9 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -75,29 +77,53 @@ var archivosMigracion embed.FS
 //go:embed feriados_nacionales.json
 var feriadosNacionalesJSON []byte
 
-// migraciones devuelve los scripts en orden. La versión de la base
-// (PRAGMA user_version) es la cantidad de scripts aplicados.
-func migraciones() ([]string, error) {
+// migracion es un script del esquema. La versión sale del número del
+// archivo (0003_rentas.sql es la 3), no de su posición: así dos ramas pueden
+// sumar migraciones con números propios y el runner aplica las que falten
+// aunque haya huecos o lleguen en otro orden.
+type migracion struct {
+	version int
+	nombre  string
+	sql     string
+}
+
+// migraciones devuelve los scripts ordenados por versión.
+func migraciones() ([]migracion, error) {
 	nombres, err := fs.Glob(archivosMigracion, "migraciones/*.sql")
 	if err != nil {
 		return nil, err
 	}
-	slices.Sort(nombres)
-	out := make([]string, 0, len(nombres))
+	var out []migracion
+	vistas := map[int]string{}
 	for _, n := range nombres {
+		base := path.Base(n)
+		num, _, ok := strings.Cut(base, "_")
+		v, err := strconv.Atoi(num)
+		if !ok || err != nil || v <= 0 {
+			return nil, fmt.Errorf("migración %q: el nombre tiene que empezar con un número y un guion bajo (0003_algo.sql)", base)
+		}
+		if otra, rep := vistas[v]; rep {
+			return nil, fmt.Errorf("migraciones %q y %q tienen el mismo número", otra, base)
+		}
+		vistas[v] = base
 		b, err := archivosMigracion.ReadFile(n)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, string(b))
+		out = append(out, migracion{version: v, nombre: base, sql: string(b)})
 	}
+	slices.SortFunc(out, func(a, b migracion) int { return a.version - b.version })
 	return out, nil
 }
 
-// VersionEsquema es la versión de base que deja Abrir.
+// VersionEsquema es la versión de base que deja Abrir: la de la última
+// migración (PRAGMA user_version).
 func VersionEsquema() int {
 	m, _ := migraciones()
-	return len(m)
+	if len(m) == 0 {
+		return 0
+	}
+	return m[len(m)-1].version
 }
 
 // busyTimeoutMS es cuánto espera una conexión a que otra suelte la base.
@@ -150,28 +176,77 @@ func Abrir(ruta string, muni perfil.Municipio, zona string) (*Store, error) {
 	return s, nil
 }
 
+// migrar aplica, cada una en su transacción, las migraciones que la base no
+// tiene. Las aplicadas se anotan en la tabla migraciones; user_version queda
+// en la más alta, para que un binario viejo no abra una base más nueva.
+//
+// Las bases anteriores a esta tabla tienen solo user_version = N, que con el
+// runner viejo (que contaba scripts) significaba "aplicadas las N primeras":
+// eran 0001..000N, sin huecos, así que se anotan esas.
 func (s *Store) migrar(ctx context.Context) error {
 	ms, err := migraciones()
 	if err != nil {
 		return err
 	}
-	for i, m := range ms {
-		v := i + 1
+	conocidas := map[int]bool{}
+	for _, m := range ms {
+		conocidas[m.version] = true
+	}
+	err = s.escribir(ctx, func(tx *sql.Tx) error {
+		var hay int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='migraciones'`).Scan(&hay); err != nil {
+			return err
+		}
+		if hay > 0 {
+			return nil
+		}
+		var actual int
+		if err := tx.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&actual); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `CREATE TABLE migraciones (version INTEGER PRIMARY KEY, nombre TEXT NOT NULL, aplicada TEXT NOT NULL)`); err != nil {
+			return err
+		}
+		for v := 1; v <= actual; v++ {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO migraciones(version,nombre,aplicada) VALUES(?,?,?)`,
+				v, "anterior al registro de migraciones", utc(time.Now())); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, m := range ms {
 		err := s.escribir(ctx, func(tx *sql.Tx) error {
 			var actual int
 			if err := tx.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&actual); err != nil {
 				return err
 			}
-			if actual > len(ms) {
-				return fmt.Errorf("la base está en la versión %d y este programa conoce hasta la %d: actualizá OpenMuni", actual, len(ms))
+			aplicadas, err := versionesAplicadas(ctx, tx)
+			if err != nil {
+				return err
 			}
-			if actual >= v {
+			for _, v := range aplicadas {
+				if !conocidas[v] {
+					return fmt.Errorf("la base tiene la migración %d, que este programa no conoce: actualizá OpenMuni", v)
+				}
+			}
+			if actual > VersionEsquema() {
+				return fmt.Errorf("la base está en la versión %d y este programa conoce hasta la %d: actualizá OpenMuni", actual, VersionEsquema())
+			}
+			if slices.Contains(aplicadas, m.version) {
 				return nil
 			}
-			if _, err := tx.ExecContext(ctx, m); err != nil {
-				return fmt.Errorf("migración %d: %w", v, err)
+			if _, err := tx.ExecContext(ctx, m.sql); err != nil {
+				return fmt.Errorf("migración %s: %w", m.nombre, err)
 			}
-			_, err := tx.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, v))
+			if _, err := tx.ExecContext(ctx, `INSERT INTO migraciones(version,nombre,aplicada) VALUES(?,?,?)`,
+				m.version, m.nombre, utc(time.Now())); err != nil {
+				return err
+			}
+			_, err = tx.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, max(actual, m.version)))
 			return err
 		})
 		if err != nil {
@@ -179,6 +254,23 @@ func (s *Store) migrar(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func versionesAplicadas(ctx context.Context, tx *sql.Tx) ([]int, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT version FROM migraciones ORDER BY version`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int
+	for rows.Next() {
+		var v int
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
 }
 
 // Cerrar cierra la base.
