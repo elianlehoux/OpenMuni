@@ -41,13 +41,16 @@ type Conector struct {
 	Operaciones map[string]Operacion `yaml:"operaciones"`
 }
 
-// Fuente es un sistema del municipio: rest, sql o html.
+// Fuente es un sistema del municipio: rest, sql, html u open311.
 type Fuente struct {
 	Tipo      string            `yaml:"tipo"`
 	Base      string            `yaml:"base,omitempty"`      // rest y html: URL base; admite ${VARIABLE}
 	Cabeceras map[string]string `yaml:"cabeceras,omitempty"` // rest: admite ${VARIABLE} de entorno
 	Driver    string            `yaml:"driver,omitempty"`    // sql: por ahora "sqlite"
 	DSN       string            `yaml:"dsn,omitempty"`       // sql: admite ${VARIABLE}
+	// open311: api_key (solo ${VARIABLE}) y jurisdiction_id (open311.go).
+	APIKey       string `yaml:"api_key,omitempty"`
+	Jurisdiccion string `yaml:"jurisdiccion,omitempty"`
 	// Timeout por pedido ("5s", "1m"; un número solo son segundos).
 	Timeout time.Duration `yaml:"timeout,omitempty"`
 	// MaxPorSegundo y Concurrencia limitan los pedidos hacia el sistema.
@@ -186,6 +189,7 @@ func (c *Conector) Validar() error {
 			add("entorno: el conector no puede leer la variable %s", n)
 		}
 	}
+	abiertas := 0 // fuentes open311
 	for _, n := range ordenadas(c.Fuentes) {
 		f := c.Fuentes[n]
 		donde := "fuente " + n
@@ -226,8 +230,14 @@ func (c *Conector) Validar() error {
 			if f.Base != "" || len(f.Cabeceras) > 0 {
 				add("%s: base y cabeceras son solo para fuentes rest o html", donde)
 			}
+		case TipoOpen311:
+			errs = append(errs, c.erroresOpen311(donde, f)...)
+			abiertas++
 		default:
-			add("%s: tipo %q desconocido (rest, sql o html)", donde, f.Tipo)
+			add("%s: tipo %q desconocido (rest, sql, html u open311)", donde, f.Tipo)
+		}
+		if f.Tipo != TipoOpen311 && (f.APIKey != "" || f.Jurisdiccion != "") {
+			add("%s: api_key y jurisdiccion son solo para fuentes open311", donde)
 		}
 		if f.Timeout < 0 || (f.Timeout > 0 && f.Timeout < 100*time.Millisecond) || f.Timeout > 2*time.Minute {
 			add("%s: timeout %s fuera de rango (entre 100ms y 2m; por ejemplo 5s)", donde, f.Timeout)
@@ -238,6 +248,9 @@ func (c *Conector) Validar() error {
 		if f.Concurrencia < 0 || f.Concurrencia > 100 {
 			add("%s: concurrencia tiene que estar entre 0 y 100", donde)
 		}
+	}
+	if abiertas > 1 {
+		add("hay más de una fuente open311; los reclamos van a una sola")
 	}
 	for _, n := range ordenadas(c.Operaciones) {
 		errs = append(errs, c.erroresOperacion(n)...)
@@ -314,6 +327,8 @@ func (c *Conector) erroresOperacion(n string) []string {
 				usados = append(usados, a.parametros...)
 			}
 		}
+	case TipoOpen311:
+		return []string{fmt.Sprintf("%s: una fuente open311 no lleva operaciones (resuelve sola %s)", donde, strings.Join(operacionesOpen311, ", "))}
 	case "html":
 		if o.SQL != "" || o.Ruta != "" || o.Cuerpo != nil {
 			add("%s: sql, ruta y cuerpo no van en una fuente html", donde)

@@ -17,6 +17,7 @@ import (
 	"github.com/PuerkitoBio/goquery"
 	_ "modernc.org/sqlite"
 
+	"openmuni/internal/open311"
 	"openmuni/internal/perfil"
 )
 
@@ -27,6 +28,9 @@ type Motor struct {
 	dbs     map[string]*sql.DB
 	fuentes map[string]fuenteLista
 	sqls    map[string]consultaSQL // por texto de consulta, ya analizada
+	// o311 es el cliente de la fuente open311, si hay (open311.go).
+	o311   *open311.Cliente
+	lim311 *limitador
 }
 
 // fuenteLista es una fuente con las variables de entorno ya expandidas y su
@@ -94,6 +98,12 @@ func NuevoMotor(c *Conector, cliente *http.Client) (*Motor, error) {
 				return falla(fmt.Errorf("fuente %s: %w", n, err))
 			}
 			m.dbs[n] = db
+		case TipoOpen311:
+			cl, err := m.clienteOpen311(f)
+			if err != nil {
+				return falla(fmt.Errorf("fuente %s: %w", n, err))
+			}
+			m.o311, m.lim311 = cl, fl.lim
 		}
 		m.fuentes[n] = fl
 	}

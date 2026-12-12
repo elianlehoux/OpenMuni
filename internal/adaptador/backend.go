@@ -34,7 +34,7 @@ func (b *Backend) Capacidades() perfil.Capacidades {
 		Tramites:        b.c.tiene(perfil.HBuscarTramites, "ver_tramite"),
 		IniciarTramites: b.c.tiene(perfil.HIniciarTramite),
 		Expedientes:     b.c.tiene("consultar_expediente"),
-		Reclamos:        b.c.tiene("listar_categorias_reclamo", perfil.HCrearReclamo, "consultar_reclamo"),
+		Reclamos:        b.c.tiene("listar_categorias_reclamo", perfil.HCrearReclamo, "consultar_reclamo") || b.m.o311 != nil,
 		Turnos:          b.c.tiene("listar_servicios_turnos", "turnos_disponibles", "reservar_turno", "cancelar_turno"),
 	}
 }
@@ -153,12 +153,18 @@ func (b *Backend) ConsultarExpediente(ctx context.Context, numero, dni string) (
 }
 
 func (b *Backend) CategoriasReclamo(ctx context.Context) ([]perfil.Categoria, error) {
+	if b.m.o311 != nil {
+		return b.categoriasOpen311(ctx)
+	}
 	var l []perfil.Categoria
 	err := b.lista(ctx, "listar_categorias_reclamo", nil, &l)
 	return l, err
 }
 
 func (b *Backend) CrearReclamo(ctx context.Context, in perfil.NuevoReclamo) (perfil.Reclamo, error) {
+	if b.m.o311 != nil {
+		return b.crearOpen311(ctx, in)
+	}
 	var r perfil.Reclamo
 	v := a(in)
 	delete(v, "vecino")
@@ -167,6 +173,9 @@ func (b *Backend) CrearReclamo(ctx context.Context, in perfil.NuevoReclamo) (per
 }
 
 func (b *Backend) ConsultarReclamo(ctx context.Context, numero string) (perfil.Reclamo, error) {
+	if b.m.o311 != nil {
+		return b.consultarOpen311(ctx, numero)
+	}
 	var r perfil.Reclamo
 	err := b.uno(ctx, "consultar_reclamo", map[string]any{"numero": numero}, nil, &r)
 	return r, err
