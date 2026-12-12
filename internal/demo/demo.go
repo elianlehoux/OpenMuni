@@ -19,6 +19,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"openmuni/internal/adaptador"
+	"openmuni/internal/gestionmcp"
 	"openmuni/internal/legado"
 	"openmuni/internal/mapeo"
 	"openmuni/internal/perfil"
@@ -31,7 +32,11 @@ type Entorno struct {
 	Router   *router.Router
 	Conector []byte // conector de Villa Ejemplo generado automáticamente
 	Informe  mapeo.Informe
-	cierres  []func()
+	// Municipio es la plataforma de Libertador San Martín, que además
+	// publica el MCP de gestión para su personal en URLMunicipio/mcp/gestion.
+	Municipio    *plataforma.Store
+	URLMunicipio string
+	cierres      []func()
 }
 
 // Cerrar apaga todo.
@@ -69,8 +74,15 @@ func Levantar(ctx context.Context, raiz string) (*Entorno, error) {
 			e.Cerrar()
 			return nil, err
 		}
-		srv := httptest.NewServer(plataforma.API(s, ""))
+		cfg := plataforma.Config{}
+		if p.nivel == router.Municipal {
+			cfg.MCPGestion = gestionmcp.Handler(s, gestionmcp.Opciones{})
+		}
+		srv := httptest.NewServer(plataforma.APICon(s, cfg))
 		e.cierres = append(e.cierres, func() { srv.Close(); s.Cerrar() })
+		if p.nivel == router.Municipal {
+			e.Municipio, e.URLMunicipio = s, srv.URL
+		}
 		provincia := sem.Municipio.Provincia
 		orgs = append(orgs, router.Organismo{ID: sem.Municipio.ID, Nombre: sem.Municipio.Nombre, Nivel: p.nivel,
 			Provincia: provincia, Localidades: p.localidades, MCP: srv.URL + "/mcp", Conector: "plataforma", Bloqueadas: p.bloqueadas})

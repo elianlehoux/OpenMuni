@@ -101,13 +101,24 @@ type Observacion struct {
 	Respondida     string `json:"respondida,omitempty"`
 }
 
+// acciones quita ver_contacto: por este canal el contacto nunca sale.
+func acciones(l []string) []string {
+	out := []string{}
+	for _, a := range l {
+		if a != plataforma.AccionVerContacto {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 func casoReclamo(f plataforma.FichaReclamo) Caso {
 	return Caso{Tipo: plataforma.CasoReclamo, Numero: f.Numero, Titulo: f.Categoria, Estado: f.Estado, Area: f.Area,
 		Prioridad: f.Prioridad, Plazo: f.Plazo, FechaEstimada: f.FechaEstimada, Creado: f.Creado, Canal: f.Canal,
 		ResponsableID: f.ResponsableID, Responsable: f.Responsable, Direccion: f.Direccion, Vecino: vecinoDe(f.Vecino),
 		TextoDelVecino: plataforma.EnmascararTexto(f.Descripcion), Advertencia: advertenciaVecino,
 		Adherentes: f.Adherentes, Reaperturas: f.Reaperturas, DuplicadoDe: f.DuplicadoDe, Fotos: len(f.Fotos), Ordenes: f.Ordenes,
-		HistorialPublico: movimientos(f.Historial), NotasInternas: notas(f.Notas), Transiciones: f.Transiciones, Acciones: f.Acciones,
+		HistorialPublico: movimientos(f.Historial), NotasInternas: notas(f.Notas), Transiciones: f.Transiciones, Acciones: acciones(f.Acciones),
 		SoloCuadrilla: f.SoloCuadrilla}
 }
 
@@ -117,7 +128,7 @@ func casoExpediente(f plataforma.FichaExpediente) Caso {
 		Canal: f.Canal, ResponsableID: f.ResponsableID, Responsable: f.Responsable, Vecino: vecinoDe(f.Vecino),
 		TextoDelVecino: plataforma.EnmascararTexto(f.Caratula), Advertencia: advertenciaVecino, ProximoPaso: f.ProximoPaso,
 		Pases: f.Pases, HistorialPublico: movimientos(f.Movimientos), NotasInternas: notas(f.Notas),
-		Transiciones: f.Transiciones, Acciones: f.Acciones}
+		Transiciones: f.Transiciones, Acciones: acciones(f.Acciones)}
 	if c.Vecino.Iniciales == "" {
 		c.Vecino.Iniciales = plataforma.Iniciales(f.Titular)
 	}

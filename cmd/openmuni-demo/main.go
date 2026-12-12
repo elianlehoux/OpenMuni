@@ -46,6 +46,10 @@ func main() {
 	}
 	cs.Close()
 	fmt.Println("\nListo: los cuatro organismos respondieron a través de un solo servidor MCP.")
+	if err := e.GuionEmpleado(ctx, os.Stdout); err != nil {
+		log.Fatalf("\nel recorrido del municipio falló: %v", err)
+	}
+	fmt.Println("\nListo: el municipio atendió el reclamo con su propio asistente, con permisos por área y todo auditado.")
 
 	if !*servir {
 		return

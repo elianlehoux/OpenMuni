@@ -25,5 +25,8 @@ func TestRecorridoCompleto(t *testing.T) {
 	if err := demo.Guion(ctx, cs, &out); err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
+	if err := e.GuionEmpleado(ctx, &out); err != nil {
+		t.Fatalf("lado del municipio: %v\n%s", err, out.String())
+	}
 	t.Log(out.String())
 }

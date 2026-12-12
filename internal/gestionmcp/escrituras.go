@@ -254,7 +254,7 @@ func (g *servidor) escrituras(srv *mcp.Server) {
 		if in.Texto, err = dominio.Parrafo("texto", in.Texto, true, dominio.MaxDetalle); err != nil {
 			return previa{}, err
 		}
-		return previa{resumen: "Agregar a " + nombreCaso(c) + " una nota interna (la ve solo el personal y no se puede borrar): " + comillas(in.Texto)}, nil
+		return previa{resumen: "Agregar en " + nombreCaso(c) + " una nota interna (la ve solo el personal y no se puede borrar): " + comillas(in.Texto)}, nil
 	}, func(ctx context.Context, a plataforma.Actor, in inTexto) (any, error) {
 		return g.s.AgregarNota(ctx, a, plataforma.TipoDeNumero(in.Numero), in.Numero, in.Texto)
 	})

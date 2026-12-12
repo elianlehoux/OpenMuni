@@ -52,13 +52,13 @@ var funcionesPanel = template.FuncMap{
 		}
 		return *p
 	},
-	"roles":      func() []string { return Roles },
-	"prioridades": func() []string { return Prioridades },
+	"roles":            func() []string { return Roles },
+	"prioridades":      func() []string { return Prioridades },
 	"permisosServicio": func() []Permiso { return PermisosOperativos },
-	"suma":       func(a, b int) int { return a + b },
-	"resta":      func(a, b int) int { return a - b },
-	"lista":      func(v ...string) []string { return v },
-	"mapaCalor":  mapaDeCalor,
+	"suma":             func(a, b int) int { return a + b },
+	"resta":            func(a, b int) int { return a - b },
+	"lista":            func(v ...string) []string { return v },
+	"mapaCalor":        mapaDeCalor,
 	"filaRol": func(l []RolArea, i int) RolArea {
 		if i < len(l) {
 			return l[i]

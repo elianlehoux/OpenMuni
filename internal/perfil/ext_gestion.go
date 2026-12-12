@@ -97,7 +97,7 @@ var HerramientasGestion = map[string]DescripcionGestion{
 	HGCerrarOrden: {Titulo: "Cerrar una orden de trabajo", Escritura: true, Descripcion: "Cierra una orden con resultado realizada o no_realizada, notas internas " +
 		"y, si hay, el enlace https a una foto. Una cuadrilla solo cierra las suyas." + textoGestionConfirm},
 	HGMarcarAsistencia: {Titulo: "Marcar asistencia", Escritura: true, Descripcion: "Marca un turno de hoy o pasado como presente, ausente o atendido." + textoGestionConfirm},
-	HGPasarExpediente: {Titulo: "Pasar un expediente", Escritura: true, Descripcion: "Envía un expediente a otra área con el motivo; queda pendiente hasta que esa área lo recibe." + textoGestionConfirm},
+	HGPasarExpediente:  {Titulo: "Pasar un expediente", Escritura: true, Descripcion: "Envía un expediente a otra área con el motivo; queda pendiente hasta que esa área lo recibe." + textoGestionConfirm},
 	HGRecibirPase: {Titulo: "Recibir un pase", Escritura: true, Descripcion: "Registra que el área de la persona recibió un expediente que le pasaron; " +
 		"desde ese momento lo atiende esa área y corre su plazo." + textoGestionConfirm},
 	HGExportar: {Titulo: "Exportar casos", Descripcion: "Devuelve en CSV (separado por punto y coma, para Excel en español) los casos de la bandeja con los " +

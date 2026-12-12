@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"openmuni/internal/dominio"
 )
@@ -166,6 +167,9 @@ func Iniciales(nombre string) string {
 	var out []string
 	for _, p := range strings.Fields(nombre) {
 		r := []rune(p)
+		if !unicode.IsLetter(r[0]) {
+			continue
+		}
 		out = append(out, strings.ToUpper(string(r[0]))+".")
 	}
 	return strings.Join(out, " ")
