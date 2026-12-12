@@ -193,4 +193,4 @@ respaldo: siempre fuera de esa máquina.
 - [ ] `/listo` en 200 y conectado al orquestador o al monitoreo.
 - [ ] `/metricas` con clave o cerrado por red.
 - [ ] Respaldo diario fuera del servidor y una restauración probada.
-- [ ] `openmuni-conformidad https://muni.example.gob.ar/mcp` sin FALLA.
+- [ ] `openmuni-conformidad -url https://muni.example.gob.ar/mcp` sin FALLA.
