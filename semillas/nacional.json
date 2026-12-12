@@ -1,0 +1,28 @@
+{
+  "municipio": {
+    "id": "nacional",
+    "nombre": "Trámites nacionales (ejemplo)",
+    "horario": "Según cada oficina",
+    "aviso": "Datos de ejemplo para demostración. No son información oficial del Estado nacional."
+  },
+  "tramites": [
+    {"id": "dni-renovacion", "nombre": "Renovación del DNI", "area": "Documentación",
+     "descripcion": "Renovar el documento nacional de identidad por vencimiento, cambio de domicilio o pérdida.", "requisitos": ["DNI anterior o denuncia de extravío"],
+     "costo": "(ejemplo) $5.000", "plazo": "(ejemplo) 15 días", "donde": "Centro de documentación, con turno", "online": false,
+     "servicio_turno": "documentacion",
+     "palabras": ["dni", "documento", "renovar", "identidad", "domicilio"]},
+    {"id": "pasaporte", "nombre": "Pasaporte", "area": "Documentación",
+     "descripcion": "Obtener o renovar el pasaporte.", "requisitos": ["DNI vigente"],
+     "costo": "(ejemplo) $40.000", "plazo": "(ejemplo) 15 días", "donde": "Centro de documentación, con turno", "online": false,
+     "servicio_turno": "documentacion",
+     "palabras": ["pasaporte", "viaje", "exterior"]},
+    {"id": "antecedentes-penales", "nombre": "Certificado de antecedentes penales", "area": "Reincidencia",
+     "descripcion": "Certificado nacional de antecedentes penales.", "requisitos": ["DNI vigente"],
+     "costo": "(ejemplo) $2.500", "plazo": "(ejemplo) 5 días hábiles", "donde": "Online, con validación de identidad", "online": false,
+     "palabras": ["antecedentes", "penales", "certificado", "buena conducta"]}
+  ],
+  "servicios_turno": [
+    {"id": "documentacion", "nombre": "Centro de documentación (DNI y pasaporte)", "area": "Documentación", "direccion": "(ejemplo) Centro de documentación más cercano",
+     "duracion_min": 20, "dias": [1,2,3,4,5], "hora_inicio": "08:00", "hora_fin": "13:00", "capacidad": 4}
+  ]
+}

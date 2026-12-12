@@ -1,0 +1,311 @@
+// Package demo levanta OpenMuni completo en un solo proceso: tres organismos
+// con la plataforma propia (municipio, provincia y nación), un municipio con
+// un sistema viejo enchufado con un conector generado por openmuni-mapear, y
+// el router que los une. Todos los datos son de ejemplo.
+package demo
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"openmuni/internal/adaptador"
+	"openmuni/internal/legado"
+	"openmuni/internal/mapeo"
+	"openmuni/internal/perfil"
+	"openmuni/internal/plataforma"
+	"openmuni/internal/router"
+)
+
+// Entorno es todo lo levantado.
+type Entorno struct {
+	Router   *router.Router
+	Conector []byte // conector de Villa Ejemplo generado automáticamente
+	Informe  mapeo.Informe
+	cierres  []func()
+}
+
+// Cerrar apaga todo.
+func (e *Entorno) Cerrar() {
+	for i := len(e.cierres) - 1; i >= 0; i-- {
+		e.cierres[i]()
+	}
+}
+
+// Levantar arranca los organismos y el router. raiz es la carpeta del repo.
+func Levantar(ctx context.Context, raiz string) (*Entorno, error) {
+	e := &Entorno{}
+	var orgs []router.Organismo
+	plataformas := []struct {
+		semilla, nivel string
+		localidades    []string
+		bloqueadas     []string
+	}{
+		{"libertador-san-martin.json", router.Municipal, []string{"Libertador San Martín", "Puiggari"}, nil},
+		{"provincia-entre-rios.json", router.Provincial, nil, nil},
+		{"nacional.json", router.Nacional, nil, []string{perfil.HIniciarTramite}},
+	}
+	for _, p := range plataformas {
+		sem, err := plataforma.LeerSemilla(filepath.Join(raiz, "semillas", p.semilla))
+		if err != nil {
+			e.Cerrar()
+			return nil, err
+		}
+		s, err := plataforma.Abrir(":memory:", sem.Municipio, "America/Argentina/Cordoba")
+		if err != nil {
+			e.Cerrar()
+			return nil, err
+		}
+		if err := s.Cargar(ctx, sem); err != nil {
+			e.Cerrar()
+			return nil, err
+		}
+		srv := httptest.NewServer(plataforma.API(s, ""))
+		e.cierres = append(e.cierres, func() { srv.Close(); s.Cerrar() })
+		provincia := sem.Municipio.Provincia
+		orgs = append(orgs, router.Organismo{ID: sem.Municipio.ID, Nombre: sem.Municipio.Nombre, Nivel: p.nivel,
+			Provincia: provincia, Localidades: p.localidades, MCP: srv.URL + "/mcp", Conector: "plataforma", Bloqueadas: p.bloqueadas})
+	}
+
+	// Villa Ejemplo: sistema viejo + conector generado en el momento.
+	dir, err := os.MkdirTemp("", "openmuni-demo-")
+	if err != nil {
+		e.Cerrar()
+		return nil, err
+	}
+	e.cierres = append(e.cierres, func() { os.RemoveAll(dir) })
+	db := filepath.Join(dir, "legado.db")
+	sis, err := legado.Abrir(db)
+	if err != nil {
+		e.Cerrar()
+		return nil, err
+	}
+	viejo := httptest.NewServer(sis.Handler())
+	e.cierres = append(e.cierres, func() { viejo.Close(); sis.Cerrar() })
+	rel, err := mapeo.Relevar(ctx, mapeo.Origenes{OpenAPI: viejo.URL + "/openapi.json", SQLite: db,
+		HTML: []string{viejo.URL + "/portal/municipio"}}, nil)
+	if err != nil {
+		e.Cerrar()
+		return nil, err
+	}
+	muni := perfil.Municipio{ID: "villa-ejemplo", Nombre: "Municipalidad de Villa Ejemplo (sistema existente, simulado)",
+		Provincia: "Entre Ríos", Aviso: "Datos de ejemplo para demostración."}
+	c, inf := mapeo.Generar(mapeo.Entrada{Organismo: muni, API: rel.API, BaseAPI: viejo.URL,
+		Tablas: rel.Tablas, DSN: "file:" + db + "?mode=ro", Paginas: rel.Paginas})
+	e.Informe = inf
+	if e.Conector, err = mapeo.YAML(c, inf, "demo"); err != nil {
+		e.Cerrar()
+		return nil, err
+	}
+	b, err := adaptador.Nuevo(c, nil)
+	if err != nil {
+		e.Cerrar()
+		return nil, err
+	}
+	ad := httptest.NewServer(perfil.Handler(perfil.NuevoServidor(b, muni.ID)))
+	e.cierres = append(e.cierres, func() { ad.Close(); b.Cerrar() })
+	orgs = append(orgs, router.Organismo{ID: muni.ID, Nombre: muni.Nombre, Nivel: router.Municipal, Provincia: "Entre Ríos",
+		Localidades: []string{"Villa Ejemplo"}, MCP: ad.URL + "/mcp", Conector: "adaptador"})
+
+	reg, err := router.NuevoRegistro(orgs...)
+	if err != nil {
+		e.Cerrar()
+		return nil, err
+	}
+	e.Router = router.Nuevo(reg, router.Opciones{})
+	e.cierres = append(e.cierres, e.Router.Cerrar)
+	return e, nil
+}
+
+// Handler expone el router por HTTP (MCP en /mcp).
+func (e *Entorno) Handler(ctx context.Context) (http.Handler, error) {
+	srv, err := e.Router.Servidor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/mcp", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv },
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+	return mux, nil
+}
+
+// Cliente conecta un cliente MCP al router, en memoria.
+func (e *Entorno) Cliente(ctx context.Context) (*mcp.ClientSession, error) {
+	srv, err := e.Router.Servidor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ts, tc := mcp.NewInMemoryTransports()
+	if _, err := srv.Connect(ctx, ts, nil); err != nil {
+		return nil, err
+	}
+	return mcp.NewClient(&mcp.Implementation{Name: "vecino-demo"}, nil).Connect(ctx, tc, nil)
+}
+
+type paso struct {
+	w  io.Writer
+	cs *mcp.ClientSession
+	n  int
+}
+
+func (p *paso) titulo(s string) {
+	p.n++
+	fmt.Fprintf(p.w, "\n%d. %s\n", p.n, s)
+}
+
+func (p *paso) llamar(ctx context.Context, herramienta string, args map[string]any, out any) error {
+	fmt.Fprintf(p.w, "   → %s %s\n", herramienta, compacto(args))
+	res, err := p.cs.CallTool(ctx, &mcp.CallToolParams{Name: herramienta, Arguments: args})
+	if err != nil {
+		return err
+	}
+	if res.IsError {
+		var t []string
+		for _, c := range res.Content {
+			if tc, ok := c.(*mcp.TextContent); ok {
+				t = append(t, tc.Text)
+			}
+		}
+		return errorHerramienta(strings.Join(t, " "))
+	}
+	b, _ := json.Marshal(res.StructuredContent)
+	return json.Unmarshal(b, out)
+}
+
+type errorHerramienta string
+
+func (e errorHerramienta) Error() string { return string(e) }
+
+func compacto(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+// Guion recorre lo que haría un asistente de IA por una vecina de Puiggari.
+func Guion(ctx context.Context, cs *mcp.ClientSession, w io.Writer) error {
+	p := &paso{w: w, cs: cs}
+	vecina := map[string]any{"nombre": "Ana Pérez (ejemplo)", "dni": "30111222"}
+
+	p.titulo("Una vecina de Puiggari pregunta dónde hace sus trámites")
+	var donde struct {
+		Organismos []router.Organismo `json:"organismos"`
+	}
+	if err := p.llamar(ctx, "donde_hago_mi_tramite", map[string]any{"localidad": "Puiggari"}, &donde); err != nil {
+		return err
+	}
+	for _, o := range donde.Organismos {
+		fmt.Fprintf(w, "   %-10s %s\n", o.Nivel, o.Nombre)
+	}
+
+	p.titulo("Busca \"licencia\" en todos sus organismos a la vez")
+	var bus struct {
+		Resultados []struct {
+			Nombre   string                  `json:"nombre"`
+			Tramites []perfil.TramiteResumen `json:"tramites"`
+		} `json:"resultados"`
+		Demora string `json:"demora"`
+	}
+	if err := p.llamar(ctx, "buscar_tramites", map[string]any{"texto": "licencia", "localidad": "Puiggari"}, &bus); err != nil {
+		return err
+	}
+	for _, r := range bus.Resultados {
+		for _, t := range r.Tramites {
+			fmt.Fprintf(w, "   %s: %s\n", r.Nombre, t.Nombre)
+		}
+	}
+	fmt.Fprintf(w, "   (respondieron todos en %s)\n", bus.Demora)
+
+	p.titulo("Reclama por una luminaria en su municipio (primero ve el resumen, después confirma)")
+	var cats struct {
+		Categorias []perfil.Categoria `json:"categorias"`
+	}
+	if err := p.llamar(ctx, "listar_categorias_reclamo", map[string]any{"organismo": "libertador-san-martin"}, &cats); err != nil {
+		return err
+	}
+	cat := cats.Categorias[0].ID
+	for _, c := range cats.Categorias {
+		if t := strings.ToLower(c.ID + " " + c.Nombre); strings.Contains(t, "lumin") || strings.Contains(t, "luz") {
+			cat = c.ID
+			break
+		}
+	}
+	rec := map[string]any{"organismo": "libertador-san-martin", "categoria": cat, "descripcion": "Luminaria apagada hace una semana",
+		"direccion": "Calle de ejemplo 123", "vecino": vecina}
+	var r1 struct {
+		RequiereConfirmacion bool            `json:"requiere_confirmacion"`
+		Resumen              string          `json:"resumen"`
+		Reclamo              *perfil.Reclamo `json:"reclamo"`
+	}
+	if err := p.llamar(ctx, "crear_reclamo", rec, &r1); err != nil {
+		return err
+	}
+	fmt.Fprintf(w, "   resumen: %s\n", r1.Resumen)
+	rec["confirmado"] = true
+	if err := p.llamar(ctx, "crear_reclamo", rec, &r1); err != nil {
+		return err
+	}
+	if r1.Reclamo == nil {
+		return errors.New("no se creó el reclamo")
+	}
+	fmt.Fprintf(w, "   reclamo %s, estado %s\n", r1.Reclamo.Numero, r1.Reclamo.Estado)
+
+	p.titulo("Consulta un expediente en Villa Ejemplo, que tiene un sistema viejo enchufado con un conector generado")
+	var ex struct {
+		Numero     string `json:"numero"`
+		Tramite    string `json:"tramite"`
+		Estado     string `json:"estado"`
+		AreaActual string `json:"area_actual"`
+	}
+	if err := p.llamar(ctx, "consultar_expediente", map[string]any{"organismo": "villa-ejemplo", "numero": "2026-0815", "dni": "28111222"}, &ex); err != nil {
+		return err
+	}
+	fmt.Fprintf(w, "   %s (%s): %s, en %s\n", ex.Numero, ex.Tramite, ex.Estado, ex.AreaActual)
+
+	p.titulo("Saca turno para renovar el DNI en el organismo nacional")
+	var svs struct {
+		Servicios []perfil.ServicioTurno `json:"servicios"`
+	}
+	if err := p.llamar(ctx, "listar_servicios_turnos", map[string]any{"organismo": "nacional"}, &svs); err != nil {
+		return err
+	}
+	var cupos struct {
+		Cupos []perfil.Cupo `json:"cupos"`
+	}
+	if err := p.llamar(ctx, "turnos_disponibles", map[string]any{"organismo": "nacional", "servicio_id": svs.Servicios[0].ID}, &cupos); err != nil {
+		return err
+	}
+	if len(cupos.Cupos) == 0 {
+		return errors.New("no hay cupos")
+	}
+	fmt.Fprintf(w, "   %d horarios libres; el primero es %s\n", len(cupos.Cupos), cupos.Cupos[0].Inicio)
+	var t struct {
+		Turno *perfil.Turno `json:"turno"`
+	}
+	if err := p.llamar(ctx, "reservar_turno", map[string]any{"organismo": "nacional", "servicio_id": svs.Servicios[0].ID,
+		"inicio": cupos.Cupos[0].Inicio, "vecino": vecina, "confirmado": true}, &t); err != nil {
+		return err
+	}
+	if t.Turno == nil {
+		return errors.New("no se reservó el turno")
+	}
+	fmt.Fprintf(w, "   turno %s para %s\n", t.Turno.Codigo, t.Turno.Inicio)
+
+	p.titulo("Intenta iniciar un trámite nacional online, que el registro deja bloqueado para el router")
+	var nada map[string]any
+	err := p.llamar(ctx, "iniciar_tramite", map[string]any{"organismo": "nacional", "tramite_id": "dni-renovacion", "vecino": vecina}, &nada)
+	var eh errorHerramienta
+	if !errors.As(err, &eh) {
+		return fmt.Errorf("esperaba que el router lo bloqueara, obtuve %v", err)
+	}
+	fmt.Fprintf(w, "   el router responde: %s\n", eh)
+	return nil
+}

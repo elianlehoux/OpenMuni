@@ -1,0 +1,103 @@
+# Conector de Villa Ejemplo (sistema municipal simulado).
+# Conecta su API REST, su base de expedientes y su portal web al perfil MCP
+# municipal, sin tocar el sistema. Versión revisada a mano a partir de lo que
+# propuso openmuni-mapear (ver conectores/villa-ejemplo.propuesto.yaml).
+version: "0.1"
+organismo:
+  id: villa-ejemplo
+  nombre: Municipalidad de Villa Ejemplo (sistema existente, simulado)
+  provincia: Entre Ríos
+  aviso: Datos de ejemplo para demostración.
+
+fuentes:
+  api:
+    tipo: rest
+    base: ${VILLA_EJEMPLO_API}        # por ejemplo http://localhost:8085
+    timeout: 5s
+  expedientes:
+    tipo: sql
+    driver: sqlite
+    dsn: file:${VILLA_EJEMPLO_DB}?mode=ro
+  portal:
+    tipo: html
+    base: ${VILLA_EJEMPLO_API}
+
+operaciones:
+  info_municipio:
+    fuente: portal
+    pagina: /portal/municipio
+    campos:
+      telefono: "#tel"
+      direccion: "#domicilio"
+      horario: ".horario"
+
+  buscar_tramites:
+    fuente: api
+    ruta: /api/v2/catalogo
+    consulta: {q: "{{texto}}"}
+    lista: items
+    campos:
+      id: codigo
+      nombre: titulo
+      area: dependencia
+      online: web
+
+  ver_tramite:
+    fuente: api
+    ruta: /api/v2/catalogo/{{id}}
+    campos:
+      id: codigo
+      nombre: titulo
+      area: dependencia
+      descripcion: detalle
+      requisitos: {ruta: requisitos_txt, separar: ";"}
+      costo: arancel
+      plazo: demora
+      donde: lugar
+      online: web
+
+  consultar_expediente:
+    fuente: expedientes
+    sql: >-
+      SELECT NRO_EXPTE AS numero, ASUNTO AS tramite, INICIADOR AS titular, ESTADO AS estado,
+             OFICINA_ACTUAL AS area_actual, F_INICIO AS creado
+      FROM EXPTE WHERE NRO_EXPTE = :numero AND DOC_INICIADOR = :dni
+    detalle:
+      movimientos: SELECT FECHA AS fecha, OFICINA AS oficina, OBS AS detalle FROM PASES WHERE NRO_EXPTE = :numero ORDER BY FECHA
+    campos:
+      numero: numero
+      tramite: tramite
+      titular: titular
+      estado: {ruta: estado, valores: {EN TRAMITE: en_curso, FINALIZADO: finalizado, INICIADO: iniciado}}
+      area_actual: area_actual
+      creado: creado
+      movimientos: movimientos
+
+  listar_categorias_reclamo:
+    fuente: api
+    ruta: /api/v2/tipos-incidencia
+    campos:
+      id: cod
+      nombre: desc
+
+  crear_reclamo:
+    fuente: api
+    metodo: POST
+    ruta: /api/v2/incidencias
+    cuerpo:
+      tipo: "{{categoria}}"
+      texto: "{{descripcion}}"
+      ubicacion: "{{direccion}}"
+      solicitante: {nom: "{{vecino.nombre}}", doc: "{{vecino.dni}}"}
+    campos: &reclamo
+      numero: nro_incidencia
+      categoria: tipo
+      descripcion: texto
+      direccion: ubicacion
+      estado: {ruta: estado_desc, valores: {PENDIENTE: recibido, EN PROCESO: en_curso, CERRADO: resuelto, ANULADO: rechazado}}
+      creado: fecha_alta
+
+  consultar_reclamo:
+    fuente: api
+    ruta: /api/v2/incidencias/{{numero}}
+    campos: *reclamo

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "openmuni": {
+      "command": "/ruta/a/openmuni/bin/openmuni-router",
+      "args": ["-stdio", "-registro", "/ruta/a/openmuni/config/registro.yaml"]
+    }
+  }
+}

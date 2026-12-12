@@ -1,0 +1,126 @@
+# Conector PROPUESTO por openmuni-mapear (heurística).
+# Es un borrador: revisá cada operación (confianza y nota) antes de usarlo.
+# Sin equivalente en el sistema: iniciar_tramite, listar_servicios_turnos, turnos_disponibles, reservar_turno, cancelar_turno.
+version: "0.1"
+organismo:
+  id: villa-ejemplo
+  nombre: Municipalidad de Villa Ejemplo (sistema existente, simulado)
+  provincia: Entre Ríos
+  aviso: Conector generado automáticamente; revisar antes de usar.
+fuentes:
+  api:
+    tipo: rest
+    base: ${VILLA_EJEMPLO_API}
+    timeout: 5s
+  expedientes:
+    tipo: sql
+    driver: sqlite
+    dsn: file:${VILLA_EJEMPLO_DB}?mode=ro
+  portal:
+    tipo: html
+    base: ${VILLA_EJEMPLO_API}
+operaciones:
+  buscar_tramites:
+    fuente: api
+    ruta: /api/v2/catalogo
+    consulta:
+      q: '{{texto}}'
+    lista: items
+    campos:
+      area: dependencia
+      id: codigo
+      nombre: titulo
+      online: web
+    confianza: 0.95
+  consultar_expediente:
+    fuente: expedientes
+    sql: SELECT NRO_EXPTE AS numero, ASUNTO AS tramite, INICIADOR AS titular, ESTADO AS estado, OFICINA_ACTUAL AS area_actual, F_INICIO AS creado FROM EXPTE WHERE NRO_EXPTE = :numero AND DOC_INICIADOR = :dni
+    detalle:
+      movimientos: SELECT FECHA AS fecha, OFICINA AS oficina, OBS AS detalle FROM PASES WHERE NRO_EXPTE = :numero ORDER BY FECHA
+    campos:
+      area_actual: area_actual
+      creado: creado
+      estado:
+        ruta: estado
+        valores:
+          EN TRAMITE: en_curso
+          FINALIZADO: finalizado
+      movimientos: movimientos
+      numero: numero
+      titular: titular
+      tramite: tramite
+    confianza: 0.95
+  consultar_reclamo:
+    fuente: api
+    ruta: /api/v2/incidencias/{{numero}}
+    campos:
+      categoria: tipo
+      creado: fecha_alta
+      descripcion: texto
+      direccion: ubicacion
+      estado:
+        ruta: estado_desc
+        valores:
+          ANULADO: rechazado
+          CERRADO: resuelto
+          EN PROCESO: en_curso
+          PENDIENTE: recibido
+      numero: nro_incidencia
+    confianza: 0.95
+  crear_reclamo:
+    fuente: api
+    metodo: POST
+    ruta: /api/v2/incidencias
+    cuerpo:
+      solicitante:
+        doc: '{{vecino.dni}}'
+        nom: '{{vecino.nombre}}'
+      texto: '{{descripcion}}'
+      tipo: '{{categoria}}'
+      ubicacion: '{{direccion}}'
+    campos:
+      categoria: tipo
+      creado: fecha_alta
+      descripcion: texto
+      direccion: ubicacion
+      estado:
+        ruta: estado_desc
+        valores:
+          ANULADO: rechazado
+          CERRADO: resuelto
+          EN PROCESO: en_curso
+          PENDIENTE: recibido
+      numero: nro_incidencia
+    confianza: 0.89
+  info_municipio:
+    fuente: portal
+    pagina: /portal/municipio
+    campos:
+      direccion: '#domicilio'
+      horario: .horario
+      telefono: '#tel'
+    confianza: 0.87
+  listar_categorias_reclamo:
+    fuente: api
+    ruta: /api/v2/tipos-incidencia
+    campos:
+      id: cod
+      nombre: desc
+    confianza: 0.95
+  ver_tramite:
+    fuente: api
+    ruta: /api/v2/catalogo/{{id}}
+    campos:
+      area: dependencia
+      costo: arancel
+      descripcion: detalle
+      donde: lugar
+      id: codigo
+      nombre: titulo
+      online: web
+      plazo: demora
+      requisitos:
+        ruta: requisitos_txt
+        separar: ;
+    confianza: 0.95
+    nota: requisitos viene como texto; lo separo por ";" (revisar)

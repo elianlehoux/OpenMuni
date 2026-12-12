@@ -1,0 +1,30 @@
+# Registro de organismos conectados al router OpenMuni.
+# Cada organismo expone el perfil MCP municipal (plataforma OpenMuni o adaptador).
+# Todos los datos son de ejemplo.
+organismos:
+  - id: libertador-san-martin
+    nombre: Municipalidad de Libertador San Martín (ejemplo)
+    nivel: municipal
+    provincia: Entre Ríos
+    localidades: [Libertador San Martín, Puiggari]
+    mcp: http://localhost:8081/mcp
+    conector: plataforma
+  - id: villa-ejemplo
+    nombre: Municipalidad de Villa Ejemplo (sistema existente, simulado)
+    nivel: municipal
+    provincia: Entre Ríos
+    localidades: [Villa Ejemplo]
+    mcp: http://localhost:8084/mcp
+    conector: adaptador
+  - id: provincia-entre-rios
+    nombre: Gobierno de Entre Ríos (ejemplo)
+    nivel: provincial
+    provincia: Entre Ríos
+    mcp: http://localhost:8082/mcp
+    conector: plataforma
+  - id: nacional
+    nombre: Trámites nacionales (ejemplo)
+    nivel: nacional
+    mcp: http://localhost:8083/mcp
+    conector: plataforma
+    bloqueadas: [iniciar_tramite]

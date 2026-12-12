@@ -1,0 +1,27 @@
+{
+  "municipio": {
+    "id": "provincia-entre-rios",
+    "nombre": "Gobierno de Entre Ríos (ejemplo)",
+    "provincia": "Entre Ríos",
+    "horario": "Lunes a viernes de 7 a 13",
+    "aviso": "Datos de ejemplo para demostración. No son información oficial del gobierno provincial."
+  },
+  "tramites": [
+    {"id": "partida-nacimiento", "nombre": "Partida de nacimiento", "area": "Registro Civil",
+     "descripcion": "Pedir una copia de la partida de nacimiento.", "requisitos": ["DNI del titular o de un familiar directo"],
+     "costo": "(ejemplo) $3.000", "plazo": "(ejemplo) 48 horas", "donde": "Online, con envío por correo electrónico", "online": true,
+     "campos": [{"nombre": "nombre_titular", "etiqueta": "Nombre completo de quien figura en la partida", "obligatorio": true},
+                {"nombre": "fecha_nacimiento", "etiqueta": "Fecha de nacimiento", "obligatorio": true},
+                {"nombre": "localidad_nacimiento", "etiqueta": "Localidad donde nació", "obligatorio": true}],
+     "palabras": ["partida", "nacimiento", "acta", "registro civil", "certificado"]},
+    {"id": "libre-deuda-inmobiliario", "nombre": "Libre deuda de impuesto inmobiliario provincial", "area": "Administración tributaria",
+     "descripcion": "Certificado de que un inmueble no debe impuesto inmobiliario provincial.", "requisitos": ["Número de partida del inmueble"],
+     "costo": "Sin costo", "plazo": "Inmediato", "donde": "Online", "online": true,
+     "campos": [{"nombre": "partida_inmueble", "etiqueta": "Número de partida del inmueble", "obligatorio": true}],
+     "palabras": ["libre deuda", "inmobiliario", "impuesto", "casa", "terreno"]},
+    {"id": "licencia-conducir-profesional", "nombre": "Habilitación provincial para licencia profesional", "area": "Seguridad vial",
+     "descripcion": "Paso provincial previo a la licencia de conducir profesional (clases C, D y E).", "requisitos": ["DNI", "Licencia particular con un año de antigüedad", "Certificado de antecedentes"],
+     "costo": "(ejemplo) $10.000", "plazo": "(ejemplo) 10 días hábiles", "donde": "Dirección de Seguridad Vial", "online": false,
+     "palabras": ["licencia", "profesional", "camion", "colectivo", "taxi", "conducir"]}
+  ]
+}
