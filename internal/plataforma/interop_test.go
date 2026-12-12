@@ -246,7 +246,13 @@ func TestInterop_CalendarioDelTurno(t *testing.T) {
 		}
 	}
 	sinDatosPersonales(t, "ics", cal)
-	for _, mala := range []string{"", "x", strings.ToUpper(clave[:len(clave)-1]) + "a", tur.ClaveSeguimiento} {
+	// Otra clave del mismo largo (cambia el último carácter; mayúsculas o
+	// minúsculas da igual, base32).
+	otra := clave[:len(clave)-1] + "a"
+	if strings.HasSuffix(clave, "a") {
+		otra = clave[:len(clave)-1] + "b"
+	}
+	for _, mala := range []string{"", "x", strings.ToUpper(otra), tur.ClaveSeguimiento} {
 		if cod, _ := traer(t, base+"/ical/turno/"+tur.Codigo+"?clave="+url.QueryEscape(mala)); cod != 404 {
 			t.Errorf("clave %q: %d", mala, cod)
 		}
