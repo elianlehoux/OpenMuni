@@ -6,15 +6,17 @@ package perfil
 
 import (
 	"context"
-	"errors"
+
+	"openmuni/internal/dominio"
 )
 
 // ErrNoSoportado lo devuelve un backend cuando el municipio no ofrece una
 // función (por ejemplo, un sistema viejo sin turnos).
-var ErrNoSoportado = errors.New("esta función no está disponible en este municipio")
+var ErrNoSoportado = dominio.ErrNoSoportado
 
-// ErrNoEncontrado indica que el recurso pedido no existe (o no coincide el DNI).
-var ErrNoEncontrado = errors.New("no se encontró lo que buscás; revisá el número y el DNI")
+// ErrNoEncontrado indica que el recurso pedido no existe (o que la credencial
+// del vecino no coincide).
+var ErrNoEncontrado = dominio.ErrNoEncontrado
 
 // Municipio describe al organismo.
 type Municipio struct {
@@ -27,6 +29,9 @@ type Municipio struct {
 	Horario   string   `json:"horario,omitempty" yaml:"horario,omitempty"`
 	Funciones []string `json:"funciones" yaml:"funciones,omitempty"`
 	Aviso     string   `json:"aviso,omitempty" yaml:"aviso,omitempty"`
+	// Descriptor dice qué versión del perfil y de cada capacidad habla el
+	// organismo. Lo completa el servidor del perfil.
+	Descriptor *Descriptor `json:"descriptor,omitempty" yaml:"-"`
 }
 
 // TramiteResumen es una fila del catálogo de trámites.
@@ -58,6 +63,9 @@ type Campo struct {
 	Nombre      string `json:"nombre"`
 	Etiqueta    string `json:"etiqueta"`
 	Obligatorio bool   `json:"obligatorio"`
+	// Tipo valida y normaliza la respuesta: texto (por defecto), dni, cuit,
+	// email, telefono o patente.
+	Tipo string `json:"tipo,omitempty"`
 }
 
 // Categoria de reclamo.
@@ -67,18 +75,33 @@ type Categoria struct {
 	Area   string `json:"area,omitempty"`
 }
 
-// Reclamo hecho por un vecino.
+// Vistas de un reclamo.
+const (
+	// VistaPublica: solo número, categoría, estado y fechas. Es lo que ve
+	// cualquiera que tenga el número.
+	VistaPublica = "publica"
+	// VistaTitular: el detalle completo, para quien acreditó la clave de
+	// seguimiento o el DNI del titular.
+	VistaTitular = "titular"
+)
+
+// Reclamo hecho por un vecino. Sin credencial solo se completan Numero,
+// Categoria, Estado, Creado y Actualizado (Vista = "publica").
 type Reclamo struct {
 	Numero      string       `json:"numero"`
 	Categoria   string       `json:"categoria"`
-	Descripcion string       `json:"descripcion"`
-	Direccion   string       `json:"direccion"`
-	Lat         float64      `json:"lat,omitempty"`
-	Lon         float64      `json:"lon,omitempty"`
+	Descripcion string       `json:"descripcion,omitempty"`
+	Direccion   string       `json:"direccion,omitempty"`
+	Lat         *float64     `json:"lat,omitempty"`
+	Lon         *float64     `json:"lon,omitempty"`
 	Estado      string       `json:"estado"`
 	Area        string       `json:"area,omitempty"`
 	Creado      string       `json:"creado"`
+	Actualizado string       `json:"actualizado,omitempty"`
 	Historial   []Movimiento `json:"historial,omitempty"`
+	Vista       string       `json:"vista,omitempty"`
+	// ClaveSeguimiento se devuelve una sola vez, al crear el reclamo.
+	ClaveSeguimiento string `json:"clave_seguimiento,omitempty"`
 }
 
 // Movimiento en el historial de un reclamo o expediente.
@@ -102,6 +125,8 @@ type Cupo struct {
 	ServicioID string `json:"servicio_id"`
 	Inicio     string `json:"inicio"`
 	Libres     int    `json:"libres"`
+	// Texto es la fecha y hora en palabras, para leérsela al vecino.
+	Texto string `json:"texto,omitempty"`
 }
 
 // Turno reservado.
@@ -113,6 +138,9 @@ type Turno struct {
 	Nombre     string `json:"nombre"`
 	Estado     string `json:"estado"`
 	Direccion  string `json:"direccion,omitempty" yaml:"direccion,omitempty"`
+	Texto      string `json:"texto,omitempty" yaml:"-"`
+	// ClaveSeguimiento se devuelve una sola vez, al reservar.
+	ClaveSeguimiento string `json:"clave_seguimiento,omitempty" yaml:"-"`
 }
 
 // Expediente es un trámite iniciado y su recorrido.
@@ -124,43 +152,64 @@ type Expediente struct {
 	AreaActual  string       `json:"area_actual,omitempty"`
 	Creado      string       `json:"creado"`
 	Movimientos []Movimiento `json:"movimientos,omitempty"`
+	// ClaveSeguimiento se devuelve una sola vez, al iniciar el trámite.
+	ClaveSeguimiento string `json:"clave_seguimiento,omitempty"`
 }
 
 // Vecino son los datos de contacto que acompañan una gestión.
 type Vecino struct {
-	Nombre   string `json:"nombre" jsonschema:"nombre y apellido del vecino"`
-	DNI      string `json:"dni" jsonschema:"DNI sin puntos"`
-	Email    string `json:"email,omitempty" jsonschema:"email para avisos"`
-	Telefono string `json:"telefono,omitempty" jsonschema:"teléfono para avisos"`
+	Nombre   string `json:"nombre,omitempty" jsonschema:"nombre y apellido del vecino, como lo dijo"`
+	DNI      string `json:"dni,omitempty" jsonschema:"número de DNI; puede tener puntos"`
+	Email    string `json:"email,omitempty" jsonschema:"email para avisos, solo si el vecino quiere darlo"`
+	Telefono string `json:"telefono,omitempty" jsonschema:"teléfono para avisos, solo si el vecino quiere darlo"`
 }
 
-// NuevoReclamo son los datos para cargar un reclamo.
+// NuevoReclamo son los datos para cargar un reclamo. Los datos del vecino son
+// opcionales: con el número y la clave de seguimiento alcanza para seguirlo.
 type NuevoReclamo struct {
-	Categoria   string  `json:"categoria" jsonschema:"id de la categoría (ver listar_categorias_reclamo)"`
-	Descripcion string  `json:"descripcion" jsonschema:"qué pasa, con detalle"`
-	Direccion   string  `json:"direccion" jsonschema:"calle y altura o referencia"`
-	Lat         float64 `json:"lat,omitempty" jsonschema:"latitud, si se conoce"`
-	Lon         float64 `json:"lon,omitempty" jsonschema:"longitud, si se conoce"`
-	Vecino      Vecino  `json:"vecino"`
+	Categoria   string   `json:"categoria,omitempty" jsonschema:"id de la categoría (obligatorio; ver listar_categorias_reclamo)"`
+	Descripcion string   `json:"descripcion,omitempty" jsonschema:"qué pasa, con detalle, en palabras del vecino (obligatorio; hasta 2000 caracteres)"`
+	Direccion   string   `json:"direccion,omitempty" jsonschema:"calle y altura o una referencia clara (obligatorio)"`
+	Lat         *float64 `json:"lat,omitempty" jsonschema:"latitud, solo si viene de un mapa"`
+	Lon         *float64 `json:"lon,omitempty" jsonschema:"longitud, solo si viene de un mapa"`
+	Vecino      Vecino   `json:"vecino,omitzero" jsonschema:"datos de contacto, opcionales"`
+	// ClaveIdempotencia evita duplicados si el mismo pedido llega dos veces.
+	ClaveIdempotencia string `json:"clave_idempotencia,omitempty" jsonschema:"opcional: un texto único por pedido (por ejemplo un UUID); si el mismo pedido llega dos veces no se duplica"`
 }
 
 // NuevaReserva son los datos para reservar un turno.
 type NuevaReserva struct {
-	ServicioID string `json:"servicio_id" jsonschema:"id del servicio (ver listar_servicios_turnos)"`
-	Inicio     string `json:"inicio" jsonschema:"fecha y hora del cupo, tal como la devuelve turnos_disponibles"`
-	Vecino     Vecino `json:"vecino"`
+	ServicioID        string `json:"servicio_id,omitempty" jsonschema:"id del servicio (obligatorio; ver listar_servicios_turnos)"`
+	Inicio            string `json:"inicio,omitempty" jsonschema:"fecha y hora del cupo, tal como la devuelve turnos_disponibles (obligatorio)"`
+	Vecino            Vecino `json:"vecino,omitzero" jsonschema:"nombre y DNI de quien va al turno (obligatorios)"`
+	ClaveIdempotencia string `json:"clave_idempotencia,omitempty" jsonschema:"opcional: un texto único por pedido; si el mismo pedido llega dos veces no se duplica"`
 }
 
 // NuevoTramite son los datos para iniciar un trámite online.
 type NuevoTramite struct {
-	TramiteID string            `json:"tramite_id" jsonschema:"id del trámite"`
-	Datos     map[string]string `json:"datos,omitempty" jsonschema:"respuestas a los campos del formulario del trámite"`
-	Vecino    Vecino            `json:"vecino"`
+	TramiteID         string            `json:"tramite_id,omitempty" jsonschema:"id del trámite (obligatorio)"`
+	Datos             map[string]string `json:"datos,omitempty" jsonschema:"respuestas a los campos del formulario del trámite (ver ver_tramite)"`
+	Vecino            Vecino            `json:"vecino,omitzero" jsonschema:"nombre y DNI del titular (obligatorios)"`
+	ClaveIdempotencia string            `json:"clave_idempotencia,omitempty" jsonschema:"opcional: un texto único por pedido; si el mismo pedido llega dos veces no se duplica"`
 }
+
+// Credencial acredita que quien consulta es el titular de una gestión: la
+// clave de seguimiento que recibió al crearla, o su DNI.
+type Credencial struct {
+	Clave string `json:"clave_seguimiento,omitempty"`
+	DNI   string `json:"dni,omitempty"`
+}
+
+// Vacia dice si no se dio ninguna credencial.
+func (c Credencial) Vacia() bool { return c.Clave == "" && c.DNI == "" }
 
 // Backend es lo que tiene que implementar un municipio para hablar el perfil.
 // Un backend que no ofrece una función devuelve ErrNoSoportado y la
 // herramienta correspondiente no se publica (ver Capacidades).
+//
+// Esta interfaz está congelada desde el perfil 0.1: lo nuevo entra como
+// interfaces opcionales (ver extension.go), que el servidor detecta con una
+// aserción de tipo. Así ningún backend existente deja de compilar.
 type Backend interface {
 	Info(ctx context.Context) (Municipio, error)
 	Capacidades() Capacidades
