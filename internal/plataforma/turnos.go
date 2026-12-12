@@ -477,6 +477,7 @@ func (s *Store) CancelarTurnoTitular(ctx context.Context, codigo string, c perfi
 				return dominio.ErrConflicto("turno_no_vigente", "ese turno ya no está vigente", "Consultá el turno de nuevo.")
 			}
 			t.Estado = TurnoCancelado
+			t.CancelableHasta, t.Calendario = "", ""
 			return nil
 		})
 	})

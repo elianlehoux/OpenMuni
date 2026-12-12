@@ -87,3 +87,31 @@ func RutaRelativaValida(r string) bool {
 	}
 	return true
 }
+
+// FormatoDescubrimiento identifica el formato de /.well-known/openmuni.json.
+const FormatoDescubrimiento = "openmuni-descubrimiento/1"
+
+// DescriptorPublico es lo que un organismo publica en RutaDescubrimiento
+// para sumarse al registro federado del router: quién es, dónde está su
+// servidor MCP, qué capacidades habla y a quién escribirle. No lleva datos
+// personales: el contacto es institucional.
+type DescriptorPublico struct {
+	Formato     string            `json:"formato"`
+	ID          string            `json:"id"`
+	Nombre      string            `json:"nombre"`
+	Nivel       string            `json:"nivel,omitempty"` // municipal, provincial o nacional
+	Provincia   string            `json:"provincia,omitempty"`
+	CodigoINDEC string            `json:"codigo_indec,omitempty"`
+	Localidades []string          `json:"localidades,omitempty"`
+	MCP         string            `json:"mcp"`
+	Sitio       string            `json:"sitio,omitempty"`
+	Perfil      Descriptor        `json:"perfil"`
+	Contacto    ContactoOrganismo `json:"contacto,omitzero"`
+	Actualizado string            `json:"actualizado,omitempty"`
+}
+
+// ContactoOrganismo es el contacto institucional (nunca el de una persona).
+type ContactoOrganismo struct {
+	Email    string `json:"email,omitempty"`
+	Telefono string `json:"telefono,omitempty"`
+}

@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"openmuni/internal/dominio"
+	"openmuni/internal/observabilidad"
 	"openmuni/internal/perfil"
 )
 
@@ -34,6 +35,11 @@ type Config struct {
 	MaxCuerpo int64
 	// Registro de errores internos. Por defecto slog.Default().
 	Registro *slog.Logger
+	// Interop: Open311, datos abiertos y descriptor público (interop.go).
+	Interop Interop
+	// Observador mide pedidos y herramientas MCP y sirve /metricas y
+	// /listo. Nil: sin métricas (y /listo igual responde).
+	Observador *observabilidad.Observador
 }
 
 // Valores por defecto de Config.
@@ -56,8 +62,13 @@ func API(s *Store, claveGestion string) http.Handler {
 //	/api/v1/...      API pública REST para la web o la app del vecino
 //	/api/gestion/... API interna para empleados (header X-Api-Key o sesión)
 //	/ical/recoleccion calendario de recolección por zona o barrio
+//	/ical/turno/...  calendario de un turno (enlace que trae el turno)
+//	/open311/v2/...  Open311 GeoReport v2 sobre los reclamos
+//	/datos/          datos abiertos (catálogo DCAT y CSV/JSON)
+//	/.well-known/openmuni.json descriptor público para el registro federado
 //	/panel           tablero HTML para empleados (ingreso por formulario)
-//	/salud           chequeo de vida
+//	/salud, /listo   chequeos de vida y de disponibilidad (base y migraciones)
+//	/metricas        métricas Prometheus (si hay Observador)
 //
 // Los errores salen como JSON {error, codigo, campo, que_hacer} con el
 // código HTTP del tipo de error (400, 404, 409, 422, 429).
@@ -85,6 +96,9 @@ func APICon(s *Store, cfg Config) http.Handler {
 	m := http.NewServeMux()
 	mcpSrv := perfil.NuevoServidorCon(s, "openmuni-"+s.muni.ID, perfil.Opciones{
 		ClaveConfirmacion: cfg.ClaveConfirmacion, Registro: cfg.Registro})
+	if cfg.Observador != nil {
+		mcpSrv.AddReceivingMiddleware(cfg.Observador.MiddlewareMCP())
+	}
 	m.Handle("/mcp", conLimite(lim, cfg.ConfiarProxy, conCuerpoMaximo(maxCuerpoMCP, perfil.Handler(mcpSrv))))
 	m.HandleFunc("GET /salud", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -105,6 +119,14 @@ func APICon(s *Store, cfg Config) http.Handler {
 	m.Handle("/api/gestion/", conCuerpoMaximo(cfg.MaxCuerpo, acc.exigir(g)))
 	acc.rutasPanel(m, s)
 	a.rutasPaginasModulos(m, lim, cfg.ConfiarProxy)
+	a.rutasInterop(m, cfg.Interop, lim, cfg.ConfiarProxy)
+	listo := observabilidad.Chequeo{Nombre: "base", Probar: s.Listo}
+	if o := cfg.Observador; o != nil {
+		m.Handle("GET /listo", o.HandlerListo(listo))
+		m.Handle("GET /metricas", o.HandlerMetricas(cfg.Interop.ClaveMetricas))
+		return o.Middleware(conCabecerasSeguras(m))
+	}
+	m.Handle("GET /listo", observabilidad.Nuevo("plataforma", "", cfg.Registro).HandlerListo(listo))
 	return conCabecerasSeguras(m)
 }
 
