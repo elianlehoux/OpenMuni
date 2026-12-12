@@ -187,7 +187,10 @@ func mapearREST(s specOp, eps []Endpoint) (adaptador.Operacion, Hallazgo, bool) 
 		if s.Metodo == "GET" && e.Lista != s.Lista {
 			continue
 		}
-		if (s.ParamRuta != "") != paramFinal.MatchString(e.Ruta) {
+		// Con parámetro: uno solo y al final de la ruta. Sin parámetro: ninguno
+		// (si no, quedaría un "{municipio}" literal en la ruta generada).
+		n := strings.Count(e.Ruta, "{")
+		if s.ParamRuta != "" && (n != 1 || !paramFinal.MatchString(e.Ruta)) || s.ParamRuta == "" && n != 0 {
 			continue
 		}
 		campos, cob := emparejar(s.Campos, e.Respuesta)

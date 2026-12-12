@@ -103,6 +103,18 @@ func (c *Conector) revisarEntorno(donde, s string, sinLlaves bool) []string {
 	return errs
 }
 
+// RevisarVariables revisa un texto con ${VARIABLE} (una base o un dsn) antes
+// de escribirlo en un conector: nombres válidos, ninguna variable prohibida y
+// sin $VARIABLE sin llaves. No exige que estén declaradas en "entorno": el
+// generador declara justamente las que se le dan.
+func RevisarVariables(s string) error {
+	c := &Conector{Entorno: VariablesDe(s)}
+	if errs := c.revisarEntorno("valor", s, true); len(errs) > 0 {
+		return errors.New(strings.ReplaceAll(strings.Join(errs, "; "), "valor: ", ""))
+	}
+	return nil
+}
+
 // expandir reemplaza ${VARIABLE} por su valor, solo si el conector puede
 // leerla y está definida. El resto del texto (incluido un "$" suelto) queda igual.
 func (c *Conector) expandir(s string) (string, error) {

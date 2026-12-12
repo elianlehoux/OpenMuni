@@ -36,11 +36,19 @@ type API struct {
 	Endpoints []Endpoint `json:"endpoints"`
 }
 
-// LeerOpenAPI interpreta un documento OpenAPI 3 (JSON).
+// LeerOpenAPI interpreta un documento OpenAPI 3 o Swagger 2.0 (JSON). De
+// Swagger 2.0, muy común en sistemas municipales viejos, se leen los esquemas
+// de respuesta ("schema" directo en la respuesta), los parámetros "in: body" y
+// el servidor (schemes, host y basePath).
 func LeerOpenAPI(b []byte) (*API, error) {
 	var doc map[string]any
 	if err := json.Unmarshal(b, &doc); err != nil {
 		return nil, fmt.Errorf("OpenAPI no es JSON válido: %w", err)
+	}
+	if v, ok := doc["swagger"]; ok {
+		if sv, _ := v.(string); !strings.HasPrefix(sv, "2.") {
+			return nil, fmt.Errorf("versión de Swagger no soportada: %v (se leen OpenAPI 3 y Swagger 2.0)", v)
+		}
 	}
 	api := &API{}
 	if info, ok := doc["info"].(map[string]any); ok {
@@ -50,6 +58,15 @@ func LeerOpenAPI(b []byte) (*API, error) {
 		if s, ok := ss[0].(map[string]any); ok {
 			api.Servidor, _ = s["url"].(string)
 		}
+	} else if host, _ := doc["host"].(string); host != "" {
+		esquema := "https"
+		if l := lista(doc["schemes"]); len(l) > 0 {
+			if e, _ := l[0].(string); e == "http" || e == "https" {
+				esquema = e
+			}
+		}
+		basePath, _ := doc["basePath"].(string)
+		api.Servidor = esquema + "://" + host + strings.TrimSuffix(basePath, "/")
 	}
 	r := resolutor{doc: doc}
 	paths, _ := doc["paths"].(map[string]any)
@@ -71,6 +88,9 @@ func LeerOpenAPI(b []byte) (*API, error) {
 			for _, p := range append(lista(item["parameters"]), lista(op["parameters"])...) {
 				pm, _ := r.res(p).(map[string]any)
 				nombre, _ := pm["name"].(string)
+				if nombre == "" {
+					continue // $ref roto o parámetro sin nombre
+				}
 				switch pm["in"] {
 				case "path":
 					e.ParamsRuta = append(e.ParamsRuta, nombre)
@@ -78,7 +98,15 @@ func LeerOpenAPI(b []byte) (*API, error) {
 					e.ParamsConsulta = append(e.ParamsConsulta, nombre)
 				}
 			}
-			if esq := cuerpo(op, r); esq != nil {
+			esq := cuerpo(op, r)
+			if esq == nil { // Swagger 2.0: el cuerpo es un parámetro "in: body"
+				for _, p := range append(lista(item["parameters"]), lista(op["parameters"])...) {
+					if pm, _ := r.res(p).(map[string]any); pm["in"] == "body" {
+						esq, _ = r.res(pm["schema"]).(map[string]any)
+					}
+				}
+			}
+			if esq != nil {
 				e.Cuerpo = r.aplanar(esq, "", 0)
 			}
 			if esq := respuesta(op, r); esq != nil {
@@ -137,6 +165,12 @@ func respuesta(op map[string]any, r resolutor) map[string]any {
 		if s := contenidoJSON(rs[code], r); s != nil {
 			return s
 		}
+		// Swagger 2.0: el esquema va directo en la respuesta.
+		if m, _ := r.res(rs[code]).(map[string]any); m != nil {
+			if s, _ := r.res(m["schema"]).(map[string]any); s != nil {
+				return s
+			}
+		}
 	}
 	return nil
 }
@@ -147,8 +181,21 @@ func (r resolutor) analizarRespuesta(s map[string]any) (bool, string, []CampoFue
 		return true, "", r.aplanar(it, "", 0)
 	}
 	props, _ := s["properties"].(map[string]any)
-	for nombre, p := range props {
-		pm, _ := r.res(p).(map[string]any)
+	// Orden determinístico: primero los nombres típicos de listas, después el
+	// resto en orden alfabético (antes dependía del orden de un map).
+	nombres := make([]string, 0, len(props))
+	for n := range props {
+		nombres = append(nombres, n)
+	}
+	sort.SliceStable(nombres, func(i, j int) bool {
+		pi, pj := prioridadLista(nombres[i]), prioridadLista(nombres[j])
+		if pi != pj {
+			return pi < pj
+		}
+		return nombres[i] < nombres[j]
+	})
+	for _, nombre := range nombres {
+		pm, _ := r.res(props[nombre]).(map[string]any)
 		if pm["type"] == "array" {
 			if it, ok := r.res(pm["items"]).(map[string]any); ok && (it["type"] == "object" || it["properties"] != nil) {
 				return true, nombre, r.aplanar(it, "", 0)
@@ -156,6 +203,18 @@ func (r resolutor) analizarRespuesta(s map[string]any) (bool, string, []CampoFue
 		}
 	}
 	return false, "", r.aplanar(s, "", 0)
+}
+
+// nombresDeLista son los nombres habituales del arreglo principal de una respuesta.
+var nombresDeLista = []string{"items", "data", "datos", "resultados", "results", "registros", "lista", "content", "rows"}
+
+func prioridadLista(n string) int {
+	for i, x := range nombresDeLista {
+		if strings.EqualFold(n, x) {
+			return i
+		}
+	}
+	return len(nombresDeLista)
 }
 
 func (r resolutor) aplanar(s map[string]any, pre string, prof int) []CampoFuente {

@@ -87,7 +87,7 @@ El generador solo lee. Propone cada operación con su nivel de confianza y lo qu
   sin equivalente: iniciar_tramite, listar_servicios_turnos, ...
 ```
 
-Con `-ia`, además le pide a Claude que revise la propuesta (necesita `ant auth login` o `ANTHROPIC_API_KEY`). Se envía a la API de Anthropic la descripción técnica relevada (endpoints, nombres de tablas y columnas, valores de las columnas de estado y los datos de contacto del portal), nunca filas de la base. Si el modelo declina el pedido, la API reintenta con otro modelo (fallback del lado del servidor). Si lo que devuelve no es un conector válido, queda la propuesta original.
+Con `-ia`, además le pide a Claude que revise la propuesta (necesita `ant auth login` o `ANTHROPIC_API_KEY`). Se envía a la API de Anthropic la descripción técnica relevada (endpoints, nombres de tablas y columnas, valores de las columnas de estado y los datos de contacto del portal), nunca filas de la base. Si el modelo declina el pedido, la API reintenta con otro modelo (fallback del lado del servidor). Si lo que devuelve no es un conector válido, o si cambia el organismo, las fuentes (`base`, `dsn`, cabeceras, límites) o agrega variables de entorno que no diste, se descarta entera y queda la propuesta heurística. Un conector revisado por la IA no se ejecuta con `-probar`: hay que leerlo y pedirlo explícitamente con `-probar-ia`.
 
 El ejemplo completo está en [conectores/](conectores/): la propuesta generada para el sistema simulado de Villa Ejemplo y la versión revisada. Con `make mapear-ejemplo` se vuelve a generar.
 
