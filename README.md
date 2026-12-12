@@ -27,9 +27,16 @@ Levanta cuatro organismos y el router en un solo proceso y recorre lo que haría
    nacional   Trámites nacionales (ejemplo)
 2. Busca "licencia" en todos sus organismos a la vez
 3. Reclama por una luminaria en su municipio (primero ve el resumen, después confirma)
-4. Consulta un expediente en Villa Ejemplo, que tiene un sistema viejo enchufado con un conector generado
-5. Saca turno para renovar el DNI en el organismo nacional
-6. Intenta iniciar un trámite nacional que el registro deja bloqueado para el router
+4. Más tarde pregunta "¿cómo va mi reclamo?" solo con el número
+5. Pregunta qué día pasa la basura y qué farmacia está de turno
+6. Busca si alguien encontró un perro (el contacto solo aparece si quien reportó lo autorizó)
+7. Consulta la deuda de tasas de su casa y genera la boleta (el pago lo hace ella, con el código o el link)
+8. Pide el libre deuda de la casa y el escribano lo verifica con el número y el código
+9. Consulta las multas de su auto y genera la boleta con el descuento por pago voluntario
+10. Quiere abrir una panadería: mira los requisitos e inicia la habilitación
+11. Consulta un expediente en Villa Ejemplo, que tiene un sistema viejo enchufado con un conector generado
+12. Saca turno para renovar el DNI en el organismo nacional
+13. Intenta iniciar un trámite nacional online, que el registro deja bloqueado para el router
 ```
 
 `make test` corre todas las pruebas, incluida una de punta a punta con el mismo recorrido.
@@ -61,7 +68,18 @@ Para Claude Desktop, compilá (`make build`) y usá [ejemplos/claude-desktop.jso
                                              del sistema existente
 ```
 
-El **perfil MCP municipal** son doce herramientas comunes: `info_municipio`, `buscar_tramites`, `ver_tramite`, `iniciar_tramite`, `consultar_expediente`, `listar_categorias_reclamo`, `crear_reclamo`, `consultar_reclamo`, `listar_servicios_turnos`, `turnos_disponibles`, `reservar_turno` y `cancelar_turno`. Las que cambian algo devuelven primero un resumen y solo actúan con `confirmado=true`, después de que el vecino dice que sí.
+El **perfil MCP municipal** (versión 0.3) es el mismo contrato para todos los organismos. Tiene un núcleo de doce herramientas: `info_municipio`, `buscar_tramites`, `ver_tramite`, `iniciar_tramite`, `consultar_expediente`, `listar_categorias_reclamo`, `crear_reclamo`, `consultar_reclamo`, `listar_servicios_turnos`, `turnos_disponibles`, `reservar_turno` y `cancelar_turno`. Encima, cada organismo puede ofrecer módulos opcionales, que declara como capacidades en el descriptor de `info_municipio` (28 herramientas más, 40 en total):
+
+| Módulo | Herramientas | Documentación |
+|---|---|---|
+| Información y avisos | `donde_hago`, `contacto_de_area`, `farmacias_de_turno`, `que_dia_pasa_la_basura`, `avisos_vigentes` | [servicios al vecino](docs/modulos/servicios-al-vecino.md) |
+| Reclamos, turnos y expedientes a fondo | `sumarse_a_reclamo`, `reabrir_reclamo`, `calificar_reclamo`, `consultar_turno`, `buscar_turnos`, `reprogramar_turno`, `responder_observacion` | [servicios al vecino](docs/modulos/servicios-al-vecino.md) |
+| Mascotas | `registrar_mascota`, `reportar_mascota_perdida`, `reportar_mascota_encontrada`, `buscar_mascotas_perdidas` | [servicios al vecino](docs/modulos/servicios-al-vecino.md) |
+| Rentas y libre deuda | `consultar_deuda`, `generar_boleta`, `simular_plan_de_pago`, `emitir_libre_deuda`, `verificar_certificado` | [rentas, faltas y habilitaciones](docs/modulos/rentas-faltas-habilitaciones.md) |
+| Faltas | `consultar_multas`, `generar_boleta_multa`, `presentar_descargo` | [rentas, faltas y habilitaciones](docs/modulos/rentas-faltas-habilitaciones.md) |
+| Habilitaciones | `requisitos_habilitacion`, `consultar_habilitacion`, `verificar_comercio_habilitado`, `iniciar_habilitacion` | [rentas, faltas y habilitaciones](docs/modulos/rentas-faltas-habilitaciones.md) |
+
+Las que cambian algo van en dos pasos: la primera llamada devuelve un resumen y un `token_confirmacion`, y solo actúan cuando se repite con ese token, después de que el vecino dice que sí (`confirmado=true` quedó obsoleto y no ejecuta nada). Ninguna paga ni firma por el vecino: una boleta da el código y el link para que pague él. El router publica las 40 y suma las suyas (`ubicar_vecino`, `listar_organismos`, `que_puedo_hacer`, `herramientas_de_organismo`, `usar_herramienta` y `consultar_seguimiento`, que encuentra un reclamo, turno o expediente solo con su número): 46 en total.
 
 ## Sumar un municipio que ya tiene sistema
 
@@ -127,6 +145,7 @@ Sale con 0 si no hubo fallas y con 1 si algún punto falló, así que sirve en C
 - [Visión y hoja de ruta](docs/vision-y-hoja-de-ruta.md): escala provincial y nacional, identidad del vecino, permisos y lo que falta.
 - [Decisión de stack](docs/decision-stack.md): por qué Go (comparado con Rust, TypeScript y Python).
 - [Servicios al vecino](docs/modulos/servicios-al-vecino.md): información útil, avisos, reclamos, turnos y expedientes a fondo, y mascotas.
+- [Rentas, libre deuda, faltas y habilitaciones](docs/modulos/rentas-faltas-habilitaciones.md): deuda y boletas con código de pago, certificados verificables, multas con descuento y descargo, habilitaciones por etapas.
 - [Relevamiento de funciones municipales](docs/catalogo-munidigital.md): los módulos que ofrece hoy el mercado y cuáles cubre OpenMuni.
 
 OpenMuni es un proyecto independiente, escrito desde cero. No usa código, textos ni diseño de ningún producto comercial; el relevamiento solo describe funciones públicas.

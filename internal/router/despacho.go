@@ -496,6 +496,7 @@ func (r *Router) Llamar(ctx context.Context, organismo, herramienta string, args
 	if args == nil {
 		args = map[string]any{}
 	}
+	args = sinObsoletos(args, t)
 	if cl != lectura {
 		args = conClave(o.ID, herramienta, args, t)
 	}
@@ -635,6 +636,27 @@ func conClave(organismo, herramienta string, args map[string]any, t *mcp.Tool) m
 	case tiene && !acepta && !abierto:
 		args = clonar(args)
 		delete(args, "clave_idempotencia")
+	}
+	return args
+}
+
+// camposObsoletos son argumentos viejos del perfil que el modelo puede seguir
+// mandando (confirmado=true, de la versión 0.1) y que ya no hacen nada. Las
+// herramientas que los declaran los aceptan como no-op; a las que no (rentas,
+// faltas, habilitaciones), el router no se los reenvía, porque su esquema es
+// cerrado y el organismo rechazaría el pedido entero.
+var camposObsoletos = []string{"confirmado"}
+
+func sinObsoletos(args map[string]any, t *mcp.Tool) map[string]any {
+	for _, c := range camposObsoletos {
+		if _, tiene := args[c]; !tiene {
+			continue
+		}
+		if declarada, abierto := propiedad(t.InputSchema, c); declarada || abierto {
+			continue
+		}
+		args = clonar(args)
+		delete(args, c)
 	}
 	return args
 }

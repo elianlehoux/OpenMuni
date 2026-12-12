@@ -226,3 +226,28 @@ func TestPermisosYOrganismoDesconocido(t *testing.T) {
 		}
 	}
 }
+
+// confirmado=true (obsoleto) no hace nada en ninguna herramienta: las que lo
+// declaran lo ignoran y a las que no, el router no se lo reenvía (si no, el
+// organismo rechazaría el pedido por un campo que su esquema no tiene).
+func TestConfirmadoObsoletoNoRompeHerramientasNuevas(t *testing.T) {
+	cs := conectar(t)
+	const muni = "libertador-san-martin"
+	var req struct {
+		Datos struct {
+			Rubros []struct{ ID string } `json:"rubros"`
+		} `json:"datos_del_organismo"`
+	}
+	llamar(t, cs, "requisitos_habilitacion", map[string]any{"organismo": muni, "texto": "panadería"}, &req)
+	if len(req.Datos.Rubros) == 0 {
+		t.Fatal("la semilla no tiene rubro de panadería")
+	}
+	vecina := map[string]any{"nombre": "Ana Pérez", "dni": "30123456"}
+	hab := map[string]any{"organismo": muni, "rubro_id": req.Datos.Rubros[0].ID, "cuit": "27-30111222-5", "razon_social": "Ana Pérez",
+		"nombre_fantasia": "Panadería de prueba", "domicilio": "Calle de prueba 456", "vecino": vecina, "confirmado": true}
+	tokenDe(t, llamar(t, cs, "iniciar_habilitacion", hab, nil)) // vista previa, no rechazo
+
+	rec := map[string]any{"organismo": muni, "categoria": "bache", "descripcion": "Pozo en la esquina",
+		"direccion": "Calle Principal 80", "vecino": vecina, "confirmado": true}
+	tokenDe(t, llamar(t, cs, "crear_reclamo", rec, nil)) // lo declara: sigue siendo vista previa
+}

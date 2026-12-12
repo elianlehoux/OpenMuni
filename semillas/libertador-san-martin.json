@@ -1315,5 +1315,769 @@
       },
       "mostrar_contacto": false
     }
-  ]
+  ],
+  "rentas": {
+    "config": {
+      "ente": "0473",
+      "donde_pagar": "(ejemplo) También se paga en la Caja Municipal, Calle Principal 100, de lunes a viernes de 7 a 13.",
+      "donde_adherir": "(ejemplo) Los planes de pago se firman en la Dirección de Rentas, Calle Principal 100, de lunes a viernes de 7 a 13, con el DNI del titular. La deuda en apremio se atiende en Asesoría Legal, en el mismo edificio.",
+      "dias_validez_boleta": 3
+    },
+    "tasas": [
+      {
+        "id": "servicios-propiedad",
+        "nombre": "Tasa de servicios a la propiedad",
+        "objeto": "inmueble",
+        "interes_diario": 0.0008,
+        "recargo_segundo_vencimiento": 0.05,
+        "norma": "(ejemplo) Ordenanza tributaria 2026",
+        "periodos": [
+          {
+            "periodo": "2026-01",
+            "vence1": "2026-01-10",
+            "vence2": "2026-01-20"
+          },
+          {
+            "periodo": "2026-02",
+            "vence1": "2026-02-10",
+            "vence2": "2026-02-20"
+          },
+          {
+            "periodo": "2026-03",
+            "vence1": "2026-03-10",
+            "vence2": "2026-03-20"
+          },
+          {
+            "periodo": "2026-04",
+            "vence1": "2026-04-10",
+            "vence2": "2026-04-20"
+          },
+          {
+            "periodo": "2026-05",
+            "vence1": "2026-05-10",
+            "vence2": "2026-05-20"
+          },
+          {
+            "periodo": "2026-06",
+            "vence1": "2026-06-10",
+            "vence2": "2026-06-20"
+          },
+          {
+            "periodo": "2026-07",
+            "vence1": "2026-07-10",
+            "vence2": "2026-07-20"
+          },
+          {
+            "periodo": "2026-08",
+            "vence1": "2026-08-10",
+            "vence2": "2026-08-20"
+          },
+          {
+            "periodo": "2026-09",
+            "vence1": "2026-09-10",
+            "vence2": "2026-09-20"
+          },
+          {
+            "periodo": "2026-10",
+            "vence1": "2026-10-10",
+            "vence2": "2026-10-20"
+          },
+          {
+            "periodo": "2026-11",
+            "vence1": "2026-11-10",
+            "vence2": "2026-11-20"
+          },
+          {
+            "periodo": "2026-12",
+            "vence1": "2026-12-10",
+            "vence2": "2026-12-20"
+          },
+          {
+            "periodo": "2027-01",
+            "vence1": "2027-01-10",
+            "vence2": "2027-01-20"
+          },
+          {
+            "periodo": "2027-02",
+            "vence1": "2027-02-10",
+            "vence2": "2027-02-20"
+          },
+          {
+            "periodo": "2027-03",
+            "vence1": "2027-03-10",
+            "vence2": "2027-03-20"
+          }
+        ]
+      },
+      {
+        "id": "seguridad-higiene",
+        "nombre": "Tasa de inspección de seguridad e higiene",
+        "objeto": "comercio",
+        "interes_diario": 0.0008,
+        "recargo_segundo_vencimiento": 0.05,
+        "norma": "(ejemplo) Ordenanza tributaria 2026",
+        "periodos": [
+          {
+            "periodo": "2026-01",
+            "vence1": "2026-01-15",
+            "vence2": "2026-01-25"
+          },
+          {
+            "periodo": "2026-02",
+            "vence1": "2026-02-15",
+            "vence2": "2026-02-25"
+          },
+          {
+            "periodo": "2026-03",
+            "vence1": "2026-03-15",
+            "vence2": "2026-03-25"
+          },
+          {
+            "periodo": "2026-04",
+            "vence1": "2026-04-15",
+            "vence2": "2026-04-25"
+          },
+          {
+            "periodo": "2026-05",
+            "vence1": "2026-05-15",
+            "vence2": "2026-05-25"
+          },
+          {
+            "periodo": "2026-06",
+            "vence1": "2026-06-15",
+            "vence2": "2026-06-25"
+          },
+          {
+            "periodo": "2026-07",
+            "vence1": "2026-07-15",
+            "vence2": "2026-07-25"
+          },
+          {
+            "periodo": "2026-08",
+            "vence1": "2026-08-15",
+            "vence2": "2026-08-25"
+          },
+          {
+            "periodo": "2026-09",
+            "vence1": "2026-09-15",
+            "vence2": "2026-09-25"
+          },
+          {
+            "periodo": "2026-10",
+            "vence1": "2026-10-15",
+            "vence2": "2026-10-25"
+          },
+          {
+            "periodo": "2026-11",
+            "vence1": "2026-11-15",
+            "vence2": "2026-11-25"
+          },
+          {
+            "periodo": "2026-12",
+            "vence1": "2026-12-15",
+            "vence2": "2026-12-25"
+          },
+          {
+            "periodo": "2027-01",
+            "vence1": "2027-01-15",
+            "vence2": "2027-01-25"
+          },
+          {
+            "periodo": "2027-02",
+            "vence1": "2027-02-15",
+            "vence2": "2027-02-25"
+          },
+          {
+            "periodo": "2027-03",
+            "vence1": "2027-03-15",
+            "vence2": "2027-03-25"
+          }
+        ]
+      },
+      {
+        "id": "patente-automotor",
+        "nombre": "Patente automotor municipal",
+        "objeto": "automotor",
+        "interes_diario": 0.0008,
+        "recargo_segundo_vencimiento": 0.03,
+        "norma": "(ejemplo) Ordenanza tributaria 2026",
+        "periodos": [
+          {
+            "periodo": "2026-01",
+            "vence1": "2026-02-16",
+            "vence2": "2026-03-02"
+          },
+          {
+            "periodo": "2026-05",
+            "vence1": "2026-06-15",
+            "vence2": "2026-06-29"
+          },
+          {
+            "periodo": "2026-09",
+            "vence1": "2026-10-15",
+            "vence2": "2026-10-29"
+          },
+          {
+            "periodo": "2027-01",
+            "vence1": "2027-02-15",
+            "vence2": "2027-03-01"
+          }
+        ]
+      }
+    ],
+    "objetos": [
+      {
+        "tipo": "inmueble",
+        "clave": "12-0345-6",
+        "descripcion": "(ejemplo) Casa, Calle Principal 250",
+        "titular": "Ana Pérez",
+        "dni": "30111222",
+        "tasas": [
+          {
+            "tasa": "servicios-propiedad",
+            "monto": 18500,
+            "pagadas_hasta": "2026-12"
+          }
+        ]
+      },
+      {
+        "tipo": "inmueble",
+        "clave": "12-0412-3",
+        "descripcion": "(ejemplo) Casa, Calle 25 de Mayo 480",
+        "titular": "Juan Gómez",
+        "dni": "25444555",
+        "tasas": [
+          {
+            "tasa": "servicios-propiedad",
+            "monto": 21300,
+            "pagadas_hasta": "2026-10"
+          }
+        ]
+      },
+      {
+        "tipo": "inmueble",
+        "clave": "15-1180-0",
+        "descripcion": "(ejemplo) Terreno baldío, Calle San Martín 1200",
+        "titular": "María Rodríguez",
+        "dni": "22333444",
+        "tasas": [
+          {
+            "tasa": "servicios-propiedad",
+            "monto": 12800,
+            "pagadas_hasta": "2026-03"
+          }
+        ]
+      },
+      {
+        "tipo": "inmueble",
+        "clave": "15-1201-7",
+        "descripcion": "(ejemplo) Casa, Calle Belgrano 77",
+        "titular": "Carlos Benítez",
+        "dni": "27888999",
+        "tasas": [
+          {
+            "tasa": "servicios-propiedad",
+            "monto": 19900,
+            "en_plan": [
+              "2026-01",
+              "2026-02",
+              "2026-03",
+              "2026-04",
+              "2026-05",
+              "2026-06",
+              "2026-07",
+              "2026-08"
+            ],
+            "pagadas": [
+              "2026-09",
+              "2026-10",
+              "2026-11",
+              "2026-12"
+            ]
+          }
+        ]
+      },
+      {
+        "tipo": "inmueble",
+        "clave": "18-0077-2",
+        "descripcion": "(ejemplo) Local, Calle Urquiza 310",
+        "titular": "Sucesión de Roberto Fernández",
+        "cuit": "20-10234567-4",
+        "tasas": [
+          {
+            "tasa": "servicios-propiedad",
+            "monto": 24600,
+            "en_apremio": [
+              "2026-01",
+              "2026-02",
+              "2026-03",
+              "2026-04",
+              "2026-05",
+              "2026-06"
+            ],
+            "pagadas": [
+              "2026-07",
+              "2026-08",
+              "2026-09",
+              "2026-10"
+            ]
+          }
+        ]
+      },
+      {
+        "tipo": "inmueble",
+        "clave": "18-0099-5",
+        "descripcion": "(ejemplo) Salón de la asociación vecinal, Calle Moreno 15",
+        "titular": "Asociación Vecinal Barrio Norte",
+        "cuit": "30-71234567-1",
+        "tasas": [
+          {
+            "tasa": "servicios-propiedad",
+            "monto": 15400,
+            "exentas": [
+              "2026-01",
+              "2026-02",
+              "2026-03",
+              "2026-04",
+              "2026-05",
+              "2026-06",
+              "2026-07",
+              "2026-08",
+              "2026-09",
+              "2026-10",
+              "2026-11",
+              "2026-12",
+              "2027-01",
+              "2027-02",
+              "2027-03"
+            ]
+          }
+        ]
+      },
+      {
+        "tipo": "comercio",
+        "clave": "SH-00412",
+        "descripcion": "(ejemplo) Panadería La Espiga, Calle Principal 410",
+        "titular": "La Espiga SRL",
+        "cuit": "30-71555124-8",
+        "tasas": [
+          {
+            "tasa": "seguridad-higiene",
+            "monto": 42000,
+            "pagadas_hasta": "2026-11"
+          }
+        ]
+      },
+      {
+        "tipo": "comercio",
+        "clave": "SH-00588",
+        "descripcion": "(ejemplo) Kiosco El Sol, Calle 9 de Julio 55",
+        "titular": "Lucía Sosa",
+        "cuit": "27-33222111-1",
+        "tasas": [
+          {
+            "tasa": "seguridad-higiene",
+            "monto": 28500,
+            "pagadas_hasta": "2026-09"
+          }
+        ]
+      },
+      {
+        "tipo": "automotor",
+        "clave": "AB123CD",
+        "descripcion": "(ejemplo) Automóvil modelo 2019",
+        "titular": "Ana Pérez",
+        "dni": "30111222",
+        "tasas": [
+          {
+            "tasa": "patente-automotor",
+            "monto": 64500,
+            "pagadas_hasta": "2026-09"
+          }
+        ]
+      },
+      {
+        "tipo": "automotor",
+        "clave": "AC456EF",
+        "descripcion": "(ejemplo) Camioneta modelo 2020",
+        "titular": "Juan Gómez",
+        "dni": "25444555",
+        "tasas": [
+          {
+            "tasa": "patente-automotor",
+            "monto": 98000,
+            "pagadas_hasta": "2026-05"
+          }
+        ]
+      },
+      {
+        "tipo": "automotor",
+        "clave": "KLM456",
+        "descripcion": "(ejemplo) Automóvil modelo 2011",
+        "titular": "Lucía Sosa",
+        "dni": "33222111",
+        "tasas": [
+          {
+            "tasa": "patente-automotor",
+            "monto": 31200,
+            "pagadas_hasta": "2026-09"
+          }
+        ]
+      }
+    ],
+    "planes_pago": [
+      {
+        "id": "plan-general",
+        "nombre": "(ejemplo) Plan general de regularización",
+        "cuotas": [
+          3,
+          6,
+          12
+        ],
+        "interes_mensual": 0.02,
+        "anticipo": 0.1,
+        "cuota_minima": 15000,
+        "requisitos": [
+          "DNI del titular",
+          "Última boleta de la tasa"
+        ]
+      },
+      {
+        "id": "plan-corto",
+        "nombre": "(ejemplo) Plan corto sin interés",
+        "cuotas": [
+          3
+        ],
+        "interes_mensual": 0,
+        "anticipo": 0,
+        "cuota_minima": 20000,
+        "requisitos": [
+          "DNI del titular"
+        ]
+      }
+    ]
+  },
+  "faltas": {
+    "config": {
+      "donde": "(ejemplo) Juzgado de Faltas, Calle Principal 100, de lunes a viernes de 7 a 12.",
+      "dias_descuento": 30
+    },
+    "infracciones": [
+      {
+        "codigo": "T-01",
+        "descripcion": "Estacionar en lugar prohibido",
+        "ordenanza": "(ejemplo) Ord. 123/2019, art. 12",
+        "monto": 45000
+      },
+      {
+        "codigo": "T-02",
+        "descripcion": "Exceso de velocidad en zona urbana",
+        "ordenanza": "(ejemplo) Ord. 123/2019, art. 20",
+        "monto": 120000
+      },
+      {
+        "codigo": "T-03",
+        "descripcion": "Circular en moto sin casco",
+        "ordenanza": "(ejemplo) Ord. 123/2019, art. 31",
+        "monto": 60000
+      },
+      {
+        "codigo": "T-04",
+        "descripcion": "Ruidos molestos (escape libre)",
+        "ordenanza": "(ejemplo) Ord. 88/2021, art. 4",
+        "monto": 90000
+      }
+    ],
+    "actas": [
+      {
+        "numero": "ACT-2026-0412",
+        "fecha": "2026-12-01",
+        "infraccion": "T-01",
+        "patente": "AB123CD",
+        "dni": "30111222",
+        "nombre": "Ana Pérez",
+        "lugar": "(ejemplo) Calle Principal 300, frente a la escuela",
+        "inspector": "(ejemplo) Inspector 14"
+      },
+      {
+        "numero": "ACT-2026-0388",
+        "fecha": "2026-11-02",
+        "infraccion": "T-02",
+        "patente": "AC456EF",
+        "dni": "25444555",
+        "nombre": "Juan Gómez",
+        "lugar": "(ejemplo) Avenida de acceso, km 2",
+        "inspector": "(ejemplo) Inspector 9",
+        "estado": "en_juzgado"
+      },
+      {
+        "numero": "ACT-2026-0350",
+        "fecha": "2026-10-05",
+        "infraccion": "T-04",
+        "patente": "AC456EF",
+        "dni": "25444555",
+        "nombre": "Juan Gómez",
+        "lugar": "(ejemplo) Calle Belgrano 100",
+        "inspector": "(ejemplo) Inspector 9",
+        "estado": "resuelta",
+        "monto_resuelto": 70000,
+        "resolucion": "(ejemplo) Se reduce el monto por ser primera infracción."
+      },
+      {
+        "numero": "ACT-2026-0301",
+        "fecha": "2026-09-14",
+        "infraccion": "T-03",
+        "patente": "KLM456",
+        "dni": "33222111",
+        "nombre": "Lucía Sosa",
+        "lugar": "(ejemplo) Calle 9 de Julio 200",
+        "inspector": "(ejemplo) Inspector 3",
+        "estado": "pagada"
+      }
+    ]
+  },
+  "habilitaciones": {
+    "config": {
+      "donde": "(ejemplo) Oficina de Habilitaciones, Calle Principal 100, de lunes a viernes de 7 a 13.",
+      "tramite": "habilitacion-comercial"
+    },
+    "rubros": [
+      {
+        "id": "kiosco-almacen",
+        "nombre": "Kiosco o almacén",
+        "riesgo": "bajo",
+        "requisitos": [
+          "DNI del titular",
+          "Constancia de CUIT",
+          "Título o contrato de alquiler del local",
+          "Libreta sanitaria si vende alimentos sueltos"
+        ],
+        "inspecciones": [
+          "seguridad"
+        ],
+        "derecho": 85000,
+        "vigencia_anios": 3,
+        "plazo": "(ejemplo) 15 días hábiles",
+        "palabras": [
+          "kiosco",
+          "almacen",
+          "despensa",
+          "golosinas",
+          "maxikiosco"
+        ]
+      },
+      {
+        "id": "peluqueria",
+        "nombre": "Peluquería y estética",
+        "riesgo": "bajo",
+        "requisitos": [
+          "DNI del titular",
+          "Constancia de CUIT",
+          "Título o contrato de alquiler del local",
+          "Certificado de instalación eléctrica"
+        ],
+        "inspecciones": [
+          "seguridad"
+        ],
+        "derecho": 95000,
+        "vigencia_anios": 2,
+        "plazo": "(ejemplo) 15 días hábiles",
+        "palabras": [
+          "peluqueria",
+          "barberia",
+          "estetica",
+          "manicura",
+          "belleza"
+        ]
+      },
+      {
+        "id": "gastronomia",
+        "nombre": "Gastronomía (restaurante, parrilla, bar)",
+        "riesgo": "alto",
+        "requisitos": [
+          "DNI del titular",
+          "Constancia de CUIT",
+          "Título o contrato de alquiler del local",
+          "Plano del local",
+          "Carnet de manipulador de alimentos de todo el personal",
+          "Certificado de bomberos"
+        ],
+        "inspecciones": [
+          "bromatologia",
+          "seguridad"
+        ],
+        "derecho": 320000,
+        "vigencia_anios": 1,
+        "plazo": "(ejemplo) 30 días hábiles",
+        "palabras": [
+          "restaurante",
+          "parrilla",
+          "bar",
+          "comedor",
+          "rotiseria",
+          "pizzeria",
+          "cafe",
+          "resto"
+        ]
+      },
+      {
+        "id": "indumentaria",
+        "nombre": "Indumentaria y calzado",
+        "riesgo": "bajo",
+        "requisitos": [
+          "DNI del titular",
+          "Constancia de CUIT",
+          "Título o contrato de alquiler del local"
+        ],
+        "inspecciones": [
+          "seguridad"
+        ],
+        "derecho": 85000,
+        "vigencia_anios": 3,
+        "plazo": "(ejemplo) 15 días hábiles",
+        "palabras": [
+          "ropa",
+          "indumentaria",
+          "zapateria",
+          "calzado",
+          "tienda"
+        ]
+      },
+      {
+        "id": "taller-mecanico",
+        "nombre": "Taller mecánico",
+        "riesgo": "alto",
+        "requisitos": [
+          "DNI del titular",
+          "Constancia de CUIT",
+          "Título o contrato de alquiler del local",
+          "Plano del local",
+          "Certificado de bomberos",
+          "Constancia de gestión de residuos peligrosos (aceites)"
+        ],
+        "inspecciones": [
+          "seguridad",
+          "ambiente"
+        ],
+        "derecho": 260000,
+        "vigencia_anios": 1,
+        "plazo": "(ejemplo) 30 días hábiles",
+        "palabras": [
+          "taller",
+          "mecanico",
+          "gomeria",
+          "lubricentro",
+          "chapa",
+          "pintura"
+        ]
+      },
+      {
+        "id": "panaderia",
+        "nombre": "Panadería y confitería",
+        "riesgo": "medio",
+        "requisitos": [
+          "DNI del titular",
+          "Constancia de CUIT",
+          "Título o contrato de alquiler del local",
+          "Plano del local",
+          "Carnet de manipulador de alimentos"
+        ],
+        "inspecciones": [
+          "bromatologia",
+          "seguridad"
+        ],
+        "derecho": 180000,
+        "vigencia_anios": 2,
+        "plazo": "(ejemplo) 20 días hábiles",
+        "palabras": [
+          "panaderia",
+          "confiteria",
+          "pasteleria",
+          "facturas",
+          "pan"
+        ]
+      }
+    ],
+    "comercios": [
+      {
+        "numero": "HAB-2025-0101",
+        "rubro": "panaderia",
+        "cuit": "30-71555124-8",
+        "razon_social": "La Espiga SRL",
+        "nombre_fantasia": "Panadería La Espiga",
+        "domicilio": "(ejemplo) Calle Principal 410",
+        "etapa": "aprobada",
+        "iniciada": "2025-02-03",
+        "otorgada": "2025-03-10",
+        "vence": "2027-03-10",
+        "inspecciones": [
+          {
+            "tipo": "bromatologia",
+            "resultado": "aprobada",
+            "fecha": "2025-02-20"
+          },
+          {
+            "tipo": "seguridad",
+            "resultado": "aprobada",
+            "fecha": "2025-02-21"
+          }
+        ]
+      },
+      {
+        "numero": "HAB-2024-0210",
+        "rubro": "kiosco-almacen",
+        "cuit": "27-33222111-1",
+        "razon_social": "Lucía Sosa",
+        "nombre_fantasia": "Kiosco El Sol",
+        "domicilio": "(ejemplo) Calle 9 de Julio 55",
+        "etapa": "aprobada",
+        "iniciada": "2024-10-14",
+        "otorgada": "2024-11-05",
+        "vence": "2027-11-05",
+        "inspecciones": [
+          {
+            "tipo": "seguridad",
+            "resultado": "aprobada",
+            "fecha": "2024-10-28"
+          }
+        ]
+      },
+      {
+        "numero": "HAB-2025-0033",
+        "rubro": "peluqueria",
+        "cuit": "27-31444777-3",
+        "razon_social": "Valeria Ríos",
+        "nombre_fantasia": "Peluquería Estilo",
+        "domicilio": "(ejemplo) Calle Urquiza 120",
+        "etapa": "aprobada",
+        "iniciada": "2025-07-28",
+        "otorgada": "2025-08-20",
+        "vence": "2027-08-20",
+        "inspecciones": [
+          {
+            "tipo": "seguridad",
+            "resultado": "aprobada",
+            "fecha": "2025-08-11"
+          }
+        ]
+      },
+      {
+        "numero": "HAB-2026-0318",
+        "rubro": "gastronomia",
+        "cuit": "20-28999111-6",
+        "razon_social": "Héctor Ramírez",
+        "nombre_fantasia": "Parrilla Don Tito",
+        "domicilio": "(ejemplo) Avenida de acceso 900",
+        "etapa": "inspeccion",
+        "iniciada": "2026-10-20",
+        "inspecciones": [
+          {
+            "tipo": "bromatologia",
+            "resultado": "observada",
+            "fecha": "2026-11-18"
+          }
+        ]
+      }
+    ]
+  }
 }

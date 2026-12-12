@@ -69,6 +69,9 @@ type Store struct {
 	mu sync.Mutex
 	// ultimaPurga evita limpiar las tablas auxiliares en cada escritura.
 	ultimaPurga atomic.Int64
+	// mod: pasarela de pago, URL pública y clave de certificados de los
+	// módulos de rentas, faltas y habilitaciones (modulos.go).
+	mod estadoModulos
 }
 
 //go:embed migraciones/*.sql
@@ -175,9 +178,14 @@ func Abrir(ruta string, muni perfil.Municipio, zona string) (*Store, error) {
 	return s, nil
 }
 
-// migrar aplica las migraciones que falten. Las aplicadas se anotan en
-// migraciones_aplicadas; una base anterior a esa tabla tiene aplicadas
-// las de número 1..user_version (el runner viejo numeraba sin huecos).
+// migrar aplica, cada una en su transacción, las migraciones que falten. La
+// versión sale del número del archivo (0003_rentas.sql es la 3), no de su
+// posición: cada frente de trabajo reserva su número y el runner aplica las
+// que falten aunque haya huecos o una de número menor llegue después. Las
+// aplicadas se anotan en migraciones_aplicadas; user_version queda en la más
+// alta, para que un binario viejo no abra una base más nueva. Una base
+// anterior a esa tabla tiene aplicadas las de número 1..user_version (el
+// runner viejo contaba scripts, sin huecos).
 func (s *Store) migrar(ctx context.Context) error {
 	ms, err := migraciones()
 	if err != nil {
@@ -205,7 +213,7 @@ func (s *Store) aplicarMigraciones(ctx context.Context, ms []migracion) error {
 			return err
 		}
 		if hay > 0 {
-			return nil
+			return verificarConocidas(ctx, tx, ms)
 		}
 		if _, err := tx.ExecContext(ctx, `CREATE TABLE migraciones_aplicadas (numero INTEGER PRIMARY KEY, nombre TEXT NOT NULL, aplicada TEXT NOT NULL)`); err != nil {
 			return err
@@ -252,6 +260,31 @@ func (s *Store) aplicarMigraciones(ctx context.Context, ms []migracion) error {
 		}
 	}
 	return nil
+}
+
+// verificarConocidas falla si la base tiene anotada una migración que este
+// programa no trae (la aplicó un binario más nuevo o de otra rama): seguir
+// podría dejar el esquema a medias.
+func verificarConocidas(ctx context.Context, tx *sql.Tx, ms []migracion) error {
+	conocidas := map[int]bool{}
+	for _, m := range ms {
+		conocidas[m.numero] = true
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT numero FROM migraciones_aplicadas ORDER BY numero`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var n int
+		if err := rows.Scan(&n); err != nil {
+			return err
+		}
+		if !conocidas[n] {
+			return fmt.Errorf("la base tiene la migración %d, que este programa no conoce: actualizá OpenMuni", n)
+		}
+	}
+	return rows.Err()
 }
 
 // Cerrar cierra la base.
@@ -364,6 +397,11 @@ type Semilla struct {
 	// SemillaServicios: oficinas, farmacias, recolección, avisos y
 	// mascotas (servicios al vecino).
 	SemillaServicios
+	// Módulos opcionales (modulos.go): sin su sección, el organismo no los
+	// ofrece.
+	Rentas         *SemillaRentas         `json:"rentas,omitempty"`
+	Faltas         *SemillaFaltas         `json:"faltas,omitempty"`
+	Habilitaciones *SemillaHabilitaciones `json:"habilitaciones,omitempty"`
 }
 
 // TramiteSemilla agrega palabras clave para la búsqueda.
@@ -465,7 +503,10 @@ func (sem Semilla) Validar() error {
 			return fmt.Errorf("semilla: feriado con fecha inválida %q", f.Fecha)
 		}
 	}
-	return sem.SemillaServicios.validar()
+	if err := sem.SemillaServicios.validar(); err != nil {
+		return err
+	}
+	return sem.validarModulos()
 }
 
 // Cargar inserta lo que falta de la semilla, sin pisar lo que ya está en la
@@ -527,7 +568,10 @@ func (s *Store) Cargar(ctx context.Context, sem Semilla) error {
 				}
 			}
 		}
-		return s.cargarServicios(ctx, tx, sem)
+		if err := s.cargarServicios(ctx, tx, sem); err != nil {
+			return err
+		}
+		return s.cargarModulos(ctx, tx, sem)
 	})
 }
 

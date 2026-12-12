@@ -68,6 +68,9 @@ func DescriptorDe(b Backend) Descriptor {
 		caps["turnos"] = v("1.0")
 	}
 	capacidadesServicios(b, caps)
+	for _, m := range modulosActivos(b) {
+		caps[m.capacidad] = m.version
+	}
 	return Descriptor{Nombre: NombrePerfil, Version: Version, Capacidades: caps}
 }
 
