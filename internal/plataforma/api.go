@@ -55,6 +55,7 @@ func API(s *Store, claveGestion string) http.Handler {
 //	/mcp             servidor MCP (perfil municipal) para asistentes y el router
 //	/api/v1/...      API pública REST para la web o la app del vecino
 //	/api/gestion/... API interna para empleados (header X-Api-Key o sesión)
+//	/ical/recoleccion calendario de recolección por zona o barrio
 //	/panel           tablero HTML para empleados (ingreso por formulario)
 //	/salud           chequeo de vida
 //
@@ -92,10 +93,13 @@ func APICon(s *Store, cfg Config) http.Handler {
 
 	pub := http.NewServeMux()
 	a.rutasPublicas(pub)
+	a.rutasServicios(pub)
 	m.Handle("/api/v1/", conLimite(lim, cfg.ConfiarProxy, conCuerpoMaximo(cfg.MaxCuerpo, pub)))
+	m.Handle("GET /ical/recoleccion", conLimite(lim, cfg.ConfiarProxy, http.HandlerFunc(a.manejarICal)))
 
 	g := http.NewServeMux()
 	a.rutasGestion(g)
+	a.rutasGestionServicios(g)
 	m.Handle("/api/gestion/", conCuerpoMaximo(cfg.MaxCuerpo, acc.exigir(g)))
 	acc.rutasPanel(m, s)
 	return conCabecerasSeguras(m)
@@ -149,6 +153,7 @@ func (a *api) rutasPublicas(m *http.ServeMux) {
 			return
 		}
 		in.ClaveIdempotencia = siVacio(in.ClaveIdempotencia, r.Header.Get("Idempotency-Key"))
+		in.Canal = CanalWeb
 		rec, err := s.CrearReclamo(r.Context(), in)
 		a.responder(w, r, http.StatusCreated, rec, err)
 	})

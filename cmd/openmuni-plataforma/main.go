@@ -79,6 +79,10 @@ func correr(log *slog.Logger, semilla, base, dir, zona string, tasa float64, raf
 		MaxHeaderBytes:    64 << 10,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
+	// Cola de avisos a vecinos: por ahora se registran en el log (sin
+	// datos completos de contacto); un envío real implementa Notificador.
+	go s.EntregarAvisos(ctx, plataforma.NotificadorLog{Log: log}, 30*time.Second, log)
+
 	errs := make(chan error, 1)
 	go func() {
 		log.Info("plataforma OpenMuni en marcha", "organismo", sem.Municipio.Nombre, "addr", dir, "mcp", "/mcp",
