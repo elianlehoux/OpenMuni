@@ -26,6 +26,9 @@ const (
 	Limite
 	// NoSoportado: el organismo no ofrece la función (HTTP 501).
 	NoSoportado
+	// Prohibido: quien pide no tiene permiso para esa operación o esa área
+	// (HTTP 403). Lo usa la gestión interna (roles por área).
+	Prohibido
 )
 
 // Errores centinela. Los backends que no usan Error pueden devolverlos (o
@@ -74,6 +77,8 @@ func (e *Error) HTTP() int {
 		return http.StatusTooManyRequests
 	case NoSoportado:
 		return http.StatusNotImplemented
+	case Prohibido:
+		return http.StatusForbidden
 	}
 	return http.StatusInternalServerError
 }
@@ -103,6 +108,11 @@ func ErrConflicto(codigo, mensaje, queHacer string) *Error {
 // ErrFaltante arma un error de recurso inexistente.
 func ErrFaltante(codigo, mensaje, queHacer string) *Error {
 	return &Error{Tipo: NoEncontrado, Codigo: codigo, Mensaje: mensaje, QueHacer: queHacer}
+}
+
+// ErrProhibido arma un error de permisos.
+func ErrProhibido(codigo, mensaje, queHacer string) *Error {
+	return &Error{Tipo: Prohibido, Codigo: codigo, Mensaje: mensaje, QueHacer: queHacer}
 }
 
 // ErrLimite arma un error por demasiados intentos.

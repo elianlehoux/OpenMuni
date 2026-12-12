@@ -320,6 +320,18 @@ func (s *Store) escribir(ctx context.Context, f func(tx *sql.Tx) error) error {
 		return err
 	}
 	defer tx.Rollback()
+	// Una escritura de gestión auditada (auditoria.go) corre su permiso, su
+	// resumen y su fila de auditoría en esta misma transacción, una sola vez.
+	if op := operacionDe(ctx); op != nil && !op.usada {
+		if err := s.correrOperacion(ctx, tx, op, f); err != nil {
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		op.usada = true
+		return nil
+	}
 	if err := f(tx); err != nil {
 		return err
 	}
