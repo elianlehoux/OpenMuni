@@ -185,14 +185,15 @@ func TestClaveDeIdempotenciaYCamposNuevos(t *testing.T) {
 	}
 }
 
-// Un organismo con el perfil 0.1 (que rechaza campos desconocidos) sigue
-// funcionando aunque el modelo mande clave_idempotencia.
-func TestClaveNoSeMandaAOrganismoQueNoLaAcepta(t *testing.T) {
+// La plataforma (perfil 1.1) acepta la clave_idempotencia del modelo junto
+// con el token de confirmación, y el reclamo se carga una sola vez.
+func TestClaveDelModeloLlegaALaPlataforma(t *testing.T) {
 	s, url := plataformaConStore(t, nil)
 	cs := clienteRouter(t, router.Opciones{}, muni("lsm", url))
-	res := llamarHerr(t, cs, perfil.HCrearReclamo, map[string]any{"organismo": "lsm", "categoria": "bache", "descripcion": "Pozo",
-		"direccion": "San Martín 300", "vecino": map[string]any{"nombre": "Ana", "dni": "30123456"}, "confirmado": true,
-		"clave_idempotencia": "abc"})
+	args := map[string]any{"organismo": "lsm", "categoria": "bache", "descripcion": "Pozo",
+		"direccion": "San Martín 300", "vecino": map[string]any{"nombre": "Ana", "dni": "30123456"}, "clave_idempotencia": "abc"}
+	args["token_confirmacion"] = tokenDe(t, llamarHerr(t, cs, perfil.HCrearReclamo, args))
+	res := llamarHerr(t, cs, perfil.HCrearReclamo, args)
 	if res.IsError {
 		t.Fatalf("error: %s", textoRes(res))
 	}
@@ -400,4 +401,116 @@ func textoRes(res *mcp.CallToolResult) string {
 		}
 	}
 	return b.String()
+}
+
+// Un organismo con el perfil 0.1 (esquema cerrado, sin clave_idempotencia)
+// sigue funcionando aunque el modelo mande la clave: el router la saca.
+func TestClaveNoSeMandaAOrganismoQueNoLaAcepta(t *testing.T) {
+	var recibido map[string]any
+	esq := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
+		"categoria": map[string]any{"type": "string"}, "confirmado": map[string]any{"type": "boolean"},
+	}}
+	url := organismoFalso(t, map[string]herramientaFalsa{
+		perfil.HInfo: infoFalsa,
+		perfil.HCrearReclamo: {esquema: esq, responder: func(a map[string]any) (*mcp.CallToolResult, error) {
+			recibido = a
+			return estructurado(map[string]any{"requiere_confirmacion": false, "resumen": "ok"}), nil
+		}},
+	}, nil)
+	cs := clienteRouter(t, router.Opciones{}, muni("viejo", url))
+	res := llamarHerr(t, cs, perfil.HCrearReclamo, map[string]any{"organismo": "viejo", "categoria": "bache",
+		"confirmado": true, "clave_idempotencia": "abc"})
+	if res.IsError {
+		t.Fatalf("error: %s", textoRes(res))
+	}
+	if _, ok := recibido["clave_idempotencia"]; ok {
+		t.Fatalf("a un organismo que no la acepta no se le manda la clave: %v", recibido)
+	}
+}
+
+// El router reenvía tal cual las credenciales y el token del contrato 1.1, y
+// sin clave del modelo deriva una estable del token.
+func TestReenvioDeTokenClaveYSeguimiento(t *testing.T) {
+	var mu sync.Mutex
+	var recibidos []map[string]any
+	guardar := func(a map[string]any) {
+		mu.Lock()
+		recibidos = append(recibidos, a)
+		mu.Unlock()
+	}
+	esqEscritura := map[string]any{"type": "object", "properties": map[string]any{
+		"codigo": map[string]any{"type": "string"}, "token_confirmacion": map[string]any{"type": "string"},
+		"clave_idempotencia": map[string]any{"type": "string"}, "clave_seguimiento": map[string]any{"type": "string"},
+	}}
+	url := organismoFalso(t, map[string]herramientaFalsa{
+		perfil.HInfo: infoFalsa,
+		perfil.HCancelarTurno: {esquema: esqEscritura, responder: func(a map[string]any) (*mcp.CallToolResult, error) {
+			guardar(a)
+			return estructurado(map[string]any{"requiere_confirmacion": false, "resumen": "cancelado"}), nil
+		}},
+		perfil.HConsultarReclamo: {responder: func(a map[string]any) (*mcp.CallToolResult, error) {
+			guardar(a)
+			return estructurado(map[string]any{"numero": a["numero"], "estado": "recibido"}), nil
+		}},
+	}, nil)
+	cs := clienteRouter(t, router.Opciones{}, muni("f", url))
+	base := map[string]any{"organismo": "f", "codigo": "TUR-1", "clave_seguimiento": "ABCD-EFGH-JKMN", "token_confirmacion": "tok-9"}
+	llamarHerr(t, cs, perfil.HCancelarTurno, base)
+	llamarHerr(t, cs, perfil.HCancelarTurno, base)
+	otro := map[string]any{"organismo": "f", "codigo": "TUR-1", "token_confirmacion": "tok-10"}
+	llamarHerr(t, cs, perfil.HCancelarTurno, otro)
+	llamarHerr(t, cs, perfil.HConsultarReclamo, map[string]any{"organismo": "f", "numero": "REC-1", "clave_seguimiento": "ABCD-EFGH-JKMN", "dni": "30.123.456"})
+	if len(recibidos) != 4 {
+		t.Fatalf("llamadas = %d", len(recibidos))
+	}
+	a, b, c, d := recibidos[0], recibidos[1], recibidos[2], recibidos[3]
+	if a["token_confirmacion"] != "tok-9" || a["clave_seguimiento"] != "ABCD-EFGH-JKMN" {
+		t.Fatalf("token y clave de seguimiento se reenvían tal cual: %v", a)
+	}
+	ka, _ := a["clave_idempotencia"].(string)
+	if !strings.HasPrefix(ka, "om-t-") || ka != b["clave_idempotencia"] {
+		t.Fatalf("con el mismo token la clave derivada tiene que ser la misma: %v / %v", a, b)
+	}
+	if strings.Contains(ka, "tok-9") || c["clave_idempotencia"] == ka {
+		t.Fatalf("la clave no expone el token y cambia con otro token: %v / %v", ka, c["clave_idempotencia"])
+	}
+	if d["clave_seguimiento"] != "ABCD-EFGH-JKMN" || d["dni"] != "30.123.456" {
+		t.Fatalf("las credenciales de consulta se reenvían tal cual: %v", d)
+	}
+	if _, ok := d["clave_idempotencia"]; ok {
+		t.Fatal("a una lectura no se le agrega clave_idempotencia")
+	}
+}
+
+// La descripción de las escrituras explica el flujo en dos pasos con token.
+func TestDescripcionExplicaConfirmacionConToken(t *testing.T) {
+	_, url := plataformaConStore(t, nil)
+	cs := clienteRouter(t, router.Opciones{}, muni("lsm", url))
+	ts, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vistas := 0
+	for _, h := range ts.Tools {
+		switch h.Name {
+		case perfil.HCrearReclamo, perfil.HReservarTurno, perfil.HCancelarTurno, perfil.HIniciarTramite:
+			vistas++
+			for _, frase := range []string{"dos pasos", "token_confirmacion", "sin token no ejecuta", "clave_seguimiento"} {
+				if !strings.Contains(h.Description, frase) {
+					t.Errorf("%s: la descripción no dice %q", h.Name, frase)
+				}
+			}
+			props, _ := h.InputSchema.(map[string]any)["properties"].(map[string]any)
+			if _, ok := props["token_confirmacion"]; !ok {
+				t.Errorf("%s: el esquema no tiene token_confirmacion", h.Name)
+			}
+		case perfil.HConsultarReclamo:
+			if !strings.Contains(h.Description, "vista pública") || !strings.Contains(h.Description, "clave_seguimiento") {
+				t.Errorf("consultar_reclamo no explica la vista pública: %q", h.Description)
+			}
+		}
+	}
+	if vistas != 4 {
+		t.Fatalf("herramientas de escritura vistas = %d", vistas)
+	}
 }

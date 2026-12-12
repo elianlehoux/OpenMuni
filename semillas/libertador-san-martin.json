@@ -10,105 +10,628 @@
   },
   "tramites": [
     {
-      "id": "licencia-conducir-original", "nombre": "Licencia de conducir (primera vez)", "area": "Tránsito",
+      "id": "licencia-conducir-original",
+      "nombre": "Licencia de conducir (primera vez)",
+      "area": "Tránsito",
       "descripcion": "Obtener la licencia nacional de conducir por primera vez.",
-      "requisitos": ["DNI vigente", "Certificado de grupo sanguíneo", "Curso de educación vial aprobado", "Examen psicofísico", "Libre deuda de infracciones"],
-      "costo": "(ejemplo) $45.000 más CENAT", "plazo": "En el día, si se aprueban los exámenes",
-      "donde": "Oficina de Tránsito, con turno", "online": false, "servicio_turno": "licencias",
-      "palabras": ["carnet", "registro", "manejar", "licencia", "conducir"]
+      "requisitos": [
+        "DNI vigente",
+        "Certificado de grupo sanguíneo",
+        "Curso de educación vial aprobado",
+        "Examen psicofísico",
+        "Libre deuda de infracciones"
+      ],
+      "costo": "(ejemplo) $45.000 más CENAT",
+      "plazo": "En el día, si se aprueban los exámenes",
+      "donde": "Oficina de Tránsito, con turno",
+      "online": false,
+      "servicio_turno": "licencias",
+      "palabras": [
+        "carnet",
+        "registro",
+        "manejar",
+        "licencia",
+        "conducir"
+      ]
     },
     {
-      "id": "licencia-conducir-renovacion", "nombre": "Renovación de licencia de conducir", "area": "Tránsito",
+      "id": "licencia-conducir-renovacion",
+      "nombre": "Renovación de licencia de conducir",
+      "area": "Tránsito",
       "descripcion": "Renovar la licencia vencida o por vencer.",
-      "requisitos": ["DNI vigente", "Licencia anterior", "Examen psicofísico", "Libre deuda de infracciones"],
-      "costo": "(ejemplo) $30.000 más CENAT", "plazo": "En el día",
-      "donde": "Oficina de Tránsito, con turno", "online": false, "servicio_turno": "licencias",
-      "palabras": ["carnet", "registro", "renovar", "vencida", "licencia", "conducir"]
+      "requisitos": [
+        "DNI vigente",
+        "Licencia anterior",
+        "Examen psicofísico",
+        "Libre deuda de infracciones"
+      ],
+      "costo": "(ejemplo) $30.000 más CENAT",
+      "plazo": "En el día",
+      "donde": "Oficina de Tránsito, con turno",
+      "online": false,
+      "servicio_turno": "licencias",
+      "palabras": [
+        "carnet",
+        "registro",
+        "renovar",
+        "vencida",
+        "licencia",
+        "conducir"
+      ]
     },
     {
-      "id": "registro-mascota", "nombre": "Registro de mascota", "area": "Zoonosis",
+      "id": "registro-mascota",
+      "nombre": "Registro de mascota",
+      "area": "Zoonosis",
       "descripcion": "Inscribir un perro o gato en el registro municipal de mascotas.",
-      "requisitos": ["DNI del responsable", "Datos de la mascota", "Libreta de vacunación (si tiene)"],
-      "costo": "Sin costo", "plazo": "Inmediato", "donde": "Online o en Zoonosis", "online": true,
-      "campos": [
-        {"nombre": "nombre_mascota", "etiqueta": "Nombre de la mascota", "obligatorio": true},
-        {"nombre": "especie", "etiqueta": "Especie (perro o gato)", "obligatorio": true},
-        {"nombre": "domicilio", "etiqueta": "Domicilio donde vive", "obligatorio": true}
+      "requisitos": [
+        "DNI del responsable",
+        "Datos de la mascota",
+        "Libreta de vacunación (si tiene)"
       ],
-      "palabras": ["perro", "gato", "animal", "mascota", "zoonosis"]
+      "costo": "Sin costo",
+      "plazo": "Inmediato",
+      "donde": "Online o en Zoonosis",
+      "online": true,
+      "campos": [
+        {
+          "nombre": "nombre_mascota",
+          "etiqueta": "Nombre de la mascota",
+          "obligatorio": true
+        },
+        {
+          "nombre": "especie",
+          "etiqueta": "Especie (perro o gato)",
+          "obligatorio": true
+        },
+        {
+          "nombre": "domicilio",
+          "etiqueta": "Domicilio donde vive",
+          "obligatorio": true
+        }
+      ],
+      "palabras": [
+        "perro",
+        "gato",
+        "animal",
+        "mascota",
+        "zoonosis"
+      ]
     },
     {
-      "id": "castracion", "nombre": "Castración gratuita de mascotas", "area": "Zoonosis",
+      "id": "castracion",
+      "nombre": "Castración gratuita de mascotas",
+      "area": "Zoonosis",
       "descripcion": "Castración de perros y gatos en el quirófano móvil municipal.",
-      "requisitos": ["Mascota registrada", "Ayuno de 12 horas", "Mayor de 6 meses"],
-      "costo": "Sin costo", "plazo": "Según turno", "donde": "Quirófano móvil, con turno", "online": false,
-      "servicio_turno": "castraciones",
-      "palabras": ["perro", "gato", "castrar", "esterilizar", "animal", "mascota"]
-    },
-    {
-      "id": "habilitacion-comercial", "nombre": "Habilitación comercial", "area": "Comercio",
-      "descripcion": "Habilitar un local comercial o de servicios.",
-      "requisitos": ["DNI o estatuto de la sociedad", "Constancia de CUIT", "Contrato de alquiler o escritura", "Plano del local", "Certificado de bomberos"],
-      "costo": "(ejemplo) $60.000", "plazo": "15 días hábiles", "donde": "Online o en Mesa de entradas", "online": true,
-      "campos": [
-        {"nombre": "rubro", "etiqueta": "Rubro del comercio", "obligatorio": true},
-        {"nombre": "domicilio_local", "etiqueta": "Domicilio del local", "obligatorio": true},
-        {"nombre": "cuit", "etiqueta": "CUIT", "obligatorio": true}
+      "requisitos": [
+        "Mascota registrada",
+        "Ayuno de 12 horas",
+        "Mayor de 6 meses"
       ],
-      "palabras": ["negocio", "local", "comercio", "habilitar", "abrir"]
+      "costo": "Sin costo",
+      "plazo": "Según turno",
+      "donde": "Quirófano móvil, con turno",
+      "online": false,
+      "servicio_turno": "castraciones",
+      "palabras": [
+        "perro",
+        "gato",
+        "castrar",
+        "esterilizar",
+        "animal",
+        "mascota"
+      ]
     },
     {
-      "id": "carnet-manipulador", "nombre": "Carnet de manipulador de alimentos", "area": "Bromatología",
+      "id": "habilitacion-comercial",
+      "nombre": "Habilitación comercial",
+      "area": "Comercio",
+      "descripcion": "Habilitar un local comercial o de servicios.",
+      "requisitos": [
+        "DNI o estatuto de la sociedad",
+        "Constancia de CUIT",
+        "Contrato de alquiler o escritura",
+        "Plano del local",
+        "Certificado de bomberos"
+      ],
+      "costo": "(ejemplo) $60.000",
+      "plazo": "15 días hábiles",
+      "donde": "Online o en Mesa de entradas",
+      "online": true,
+      "campos": [
+        {
+          "nombre": "rubro",
+          "etiqueta": "Rubro del comercio",
+          "obligatorio": true
+        },
+        {
+          "nombre": "domicilio_local",
+          "etiqueta": "Domicilio del local",
+          "obligatorio": true
+        },
+        {
+          "nombre": "cuit",
+          "etiqueta": "CUIT",
+          "obligatorio": true,
+          "tipo": "cuit"
+        }
+      ],
+      "palabras": [
+        "negocio",
+        "local",
+        "comercio",
+        "habilitar",
+        "abrir"
+      ]
+    },
+    {
+      "id": "carnet-manipulador",
+      "nombre": "Carnet de manipulador de alimentos",
+      "area": "Bromatología",
       "descripcion": "Carnet obligatorio para quien trabaja con alimentos.",
-      "requisitos": ["DNI", "Curso de manipulación aprobado"],
-      "costo": "(ejemplo) $8.000", "plazo": "7 días", "donde": "Bromatología", "online": false,
-      "palabras": ["comida", "alimentos", "bromatologia", "carnet", "gastronomia"]
+      "requisitos": [
+        "DNI",
+        "Curso de manipulación aprobado"
+      ],
+      "costo": "(ejemplo) $8.000",
+      "plazo": "7 días",
+      "donde": "Bromatología",
+      "online": false,
+      "palabras": [
+        "comida",
+        "alimentos",
+        "bromatologia",
+        "carnet",
+        "gastronomia"
+      ]
     },
     {
-      "id": "libre-deuda", "nombre": "Certificado de libre deuda de tasas", "area": "Rentas",
+      "id": "libre-deuda",
+      "nombre": "Certificado de libre deuda de tasas",
+      "area": "Rentas",
       "descripcion": "Certificado de que un inmueble no tiene deuda de tasas municipales.",
-      "requisitos": ["Número de partida del inmueble", "DNI del titular"],
-      "costo": "(ejemplo) $3.500", "plazo": "48 horas", "donde": "Online", "online": true,
-      "campos": [{"nombre": "partida", "etiqueta": "Número de partida del inmueble", "obligatorio": true}],
-      "palabras": ["deuda", "tasas", "inmueble", "rentas", "certificado", "escribania"]
+      "requisitos": [
+        "Número de partida del inmueble",
+        "DNI del titular"
+      ],
+      "costo": "(ejemplo) $3.500",
+      "plazo": "48 horas",
+      "donde": "Online",
+      "online": true,
+      "campos": [
+        {
+          "nombre": "partida",
+          "etiqueta": "Número de partida del inmueble",
+          "obligatorio": true
+        }
+      ],
+      "palabras": [
+        "deuda",
+        "tasas",
+        "inmueble",
+        "rentas",
+        "certificado",
+        "escribania"
+      ]
     },
     {
-      "id": "poda", "nombre": "Solicitud de poda o extracción de árbol", "area": "Espacios verdes",
+      "id": "poda",
+      "nombre": "Solicitud de poda o extracción de árbol",
+      "area": "Espacios verdes",
       "descripcion": "Pedir la poda o extracción de un árbol en la vereda.",
-      "requisitos": ["Domicilio exacto", "Foto del árbol (opcional)"],
-      "costo": "Sin costo", "plazo": "30 días", "donde": "Online", "online": true,
-      "campos": [{"nombre": "domicilio", "etiqueta": "Domicilio del árbol", "obligatorio": true}],
-      "palabras": ["arbol", "poda", "rama", "arbolado", "extraccion"]
+      "requisitos": [
+        "Domicilio exacto",
+        "Foto del árbol (opcional)"
+      ],
+      "costo": "Sin costo",
+      "plazo": "30 días",
+      "donde": "Online",
+      "online": true,
+      "campos": [
+        {
+          "nombre": "domicilio",
+          "etiqueta": "Domicilio del árbol",
+          "obligatorio": true
+        }
+      ],
+      "palabras": [
+        "arbol",
+        "poda",
+        "rama",
+        "arbolado",
+        "extraccion"
+      ]
     },
     {
-      "id": "conexion-agua", "nombre": "Conexión de agua potable", "area": "Obras sanitarias",
+      "id": "conexion-agua",
+      "nombre": "Conexión de agua potable",
+      "area": "Obras sanitarias",
       "descripcion": "Nueva conexión domiciliaria a la red de agua.",
-      "requisitos": ["Escritura o boleto", "DNI", "Libre deuda de tasas"],
-      "costo": "(ejemplo) $95.000", "plazo": "20 días hábiles", "donde": "Mesa de entradas", "online": false,
-      "palabras": ["agua", "conexion", "red", "sanitaria", "cañeria"]
+      "requisitos": [
+        "Escritura o boleto",
+        "DNI",
+        "Libre deuda de tasas"
+      ],
+      "costo": "(ejemplo) $95.000",
+      "plazo": "20 días hábiles",
+      "donde": "Mesa de entradas",
+      "online": false,
+      "palabras": [
+        "agua",
+        "conexion",
+        "red",
+        "sanitaria",
+        "cañeria"
+      ]
+    },
+    {
+      "id": "pago-tasas",
+      "nombre": "Boleta y pago de tasas municipales",
+      "area": "Rentas",
+      "descripcion": "Pedir la boleta de la tasa general de inmuebles y otras tasas, consultar vencimientos y medios de pago. El pago se hace siempre en los canales oficiales del municipio, nunca por un asistente.",
+      "requisitos": [
+        "Número de partida del inmueble o DNI del titular"
+      ],
+      "costo": "Según la tasa",
+      "plazo": "En el momento",
+      "donde": "Oficina de Rentas o sitio web oficial del municipio",
+      "online": false,
+      "palabras": [
+        "tasa",
+        "tasas",
+        "boleta",
+        "pagar",
+        "pago",
+        "vencimiento",
+        "inmueble",
+        "rentas",
+        "impuesto",
+        "municipal",
+        "cuota"
+      ]
+    },
+    {
+      "id": "multas-transito",
+      "nombre": "Consulta y descargo de multas de tránsito",
+      "area": "Juzgado de Faltas",
+      "descripcion": "Consultar si un vehículo tiene actas de infracción, presentar un descargo o pedir un plan de pago ante el Juzgado de Faltas.",
+      "requisitos": [
+        "DNI",
+        "Patente del vehículo o número de acta"
+      ],
+      "costo": "Sin costo la consulta",
+      "plazo": "Descargo: 5 días hábiles desde la notificación",
+      "donde": "Juzgado de Faltas, en horario de atención",
+      "online": false,
+      "palabras": [
+        "multa",
+        "infraccion",
+        "acta",
+        "fotomulta",
+        "juzgado",
+        "faltas",
+        "descargo",
+        "transito",
+        "radar"
+      ]
+    },
+    {
+      "id": "libre-deuda-automotor",
+      "nombre": "Libre deuda de patente automotor",
+      "area": "Rentas",
+      "descripcion": "Certificado de que un vehículo radicado en el municipio no tiene deuda de patente. Lo piden para vender o transferir el auto o la moto.",
+      "requisitos": [
+        "Patente del vehículo",
+        "DNI del titular"
+      ],
+      "costo": "(ejemplo) $3.500",
+      "plazo": "48 horas hábiles",
+      "donde": "Online o en Rentas",
+      "online": true,
+      "campos": [
+        {
+          "nombre": "patente",
+          "etiqueta": "Patente del vehículo",
+          "obligatorio": true,
+          "tipo": "patente"
+        },
+        {
+          "nombre": "email",
+          "etiqueta": "Email para recibir el certificado",
+          "obligatorio": false,
+          "tipo": "email"
+        }
+      ],
+      "palabras": [
+        "patente",
+        "automotor",
+        "auto",
+        "moto",
+        "vehiculo",
+        "libre",
+        "deuda",
+        "transferencia",
+        "vender"
+      ]
+    },
+    {
+      "id": "permiso-edificacion",
+      "nombre": "Permiso de edificación (aprobación de planos)",
+      "area": "Obras privadas",
+      "descripcion": "Aprobación de planos para construir, ampliar o regularizar una vivienda o local.",
+      "requisitos": [
+        "Planos firmados por profesional matriculado",
+        "Título de propiedad",
+        "Libre deuda de tasas del inmueble",
+        "Pago del derecho de edificación"
+      ],
+      "costo": "(ejemplo) Según metros cuadrados",
+      "plazo": "30 días hábiles",
+      "donde": "Mesa de entradas de Obras privadas",
+      "online": false,
+      "palabras": [
+        "construir",
+        "construccion",
+        "obra",
+        "planos",
+        "ampliar",
+        "ampliacion",
+        "edificar",
+        "edificacion",
+        "casa",
+        "regularizar"
+      ]
+    },
+    {
+      "id": "residuos-voluminosos",
+      "nombre": "Retiro de residuos voluminosos",
+      "area": "Servicios públicos",
+      "descripcion": "Pedir que pasen a retirar muebles viejos, colchones, electrodomésticos, ramas o escombros en poca cantidad.",
+      "requisitos": [
+        "Dejar los residuos en la vereda el día acordado"
+      ],
+      "costo": "Sin costo",
+      "plazo": "Dentro de los 7 días hábiles",
+      "donde": "Online o por teléfono al municipio",
+      "online": true,
+      "campos": [
+        {
+          "nombre": "domicilio",
+          "etiqueta": "Domicilio donde retirar",
+          "obligatorio": true
+        },
+        {
+          "nombre": "detalle",
+          "etiqueta": "Qué hay que retirar",
+          "obligatorio": true
+        },
+        {
+          "nombre": "telefono",
+          "etiqueta": "Teléfono de contacto",
+          "obligatorio": false,
+          "tipo": "telefono"
+        }
+      ],
+      "palabras": [
+        "voluminoso",
+        "residuo",
+        "basura",
+        "mueble",
+        "colchon",
+        "heladera",
+        "escombro",
+        "cacharro",
+        "retiro",
+        "recoleccion"
+      ]
+    },
+    {
+      "id": "recoleccion-residuos",
+      "nombre": "Días y horarios de recolección de residuos",
+      "area": "Servicios públicos",
+      "descripcion": "Información sobre los días en que pasa el camión de la basura por cada barrio y cómo separar los residuos.",
+      "requisitos": [],
+      "costo": "Sin costo",
+      "plazo": "En el momento",
+      "donde": "Servicios públicos o teléfono del municipio",
+      "online": false,
+      "palabras": [
+        "recoleccion",
+        "basura",
+        "residuo",
+        "camion",
+        "horario",
+        "reciclaje",
+        "separar",
+        "barrio"
+      ]
+    },
+    {
+      "id": "cementerio-nicho",
+      "nombre": "Concesión o renovación de nicho en el cementerio",
+      "area": "Cementerio",
+      "descripcion": "Alquilar, renovar o transferir un nicho o una parcela en el cementerio municipal.",
+      "requisitos": [
+        "DNI del solicitante",
+        "Acta de defunción",
+        "Comprobante de la concesión anterior, si se renueva"
+      ],
+      "costo": "(ejemplo) Según el tipo de nicho",
+      "plazo": "En el día",
+      "donde": "Administración del cementerio",
+      "online": false,
+      "palabras": [
+        "cementerio",
+        "nicho",
+        "parcela",
+        "sepultura",
+        "difunto",
+        "fallecido",
+        "renovar"
+      ]
+    },
+    {
+      "id": "feria-emprendedores",
+      "nombre": "Inscripción a la feria de emprendedores",
+      "area": "Desarrollo económico",
+      "descripcion": "Anotarse para tener un puesto en la feria municipal de emprendedores y productores locales.",
+      "requisitos": [
+        "DNI",
+        "Ser emprendedor o productor de la zona",
+        "Carnet de manipulador de alimentos si vende comida"
+      ],
+      "costo": "Sin costo",
+      "plazo": "Se confirma antes de cada feria",
+      "donde": "Online o en Desarrollo económico",
+      "online": true,
+      "campos": [
+        {
+          "nombre": "rubro",
+          "etiqueta": "Qué produce o vende",
+          "obligatorio": true
+        },
+        {
+          "nombre": "telefono",
+          "etiqueta": "Teléfono de contacto",
+          "obligatorio": true,
+          "tipo": "telefono"
+        },
+        {
+          "nombre": "cuit",
+          "etiqueta": "CUIT (si tiene)",
+          "obligatorio": false,
+          "tipo": "cuit"
+        }
+      ],
+      "palabras": [
+        "feria",
+        "emprendedor",
+        "emprendimiento",
+        "puesto",
+        "productor",
+        "artesano",
+        "vender"
+      ]
     }
   ],
   "categorias_reclamo": [
-    {"id": "bache", "nombre": "Bache o calle rota", "area": "Obras públicas"},
-    {"id": "luminaria", "nombre": "Luz de calle apagada", "area": "Alumbrado"},
-    {"id": "residuos", "nombre": "Residuos o basural", "area": "Servicios públicos"},
-    {"id": "arbol", "nombre": "Árbol caído o ramas", "area": "Espacios verdes"},
-    {"id": "agua", "nombre": "Pérdida de agua", "area": "Obras sanitarias"},
-    {"id": "animal", "nombre": "Animal suelto o herido", "area": "Zoonosis"}
+    {
+      "id": "bache",
+      "nombre": "Bache o calle rota",
+      "area": "Obras públicas"
+    },
+    {
+      "id": "luminaria",
+      "nombre": "Luz de calle apagada",
+      "area": "Alumbrado"
+    },
+    {
+      "id": "residuos",
+      "nombre": "Residuos o basural",
+      "area": "Servicios públicos"
+    },
+    {
+      "id": "arbol",
+      "nombre": "Árbol caído o ramas",
+      "area": "Espacios verdes"
+    },
+    {
+      "id": "agua",
+      "nombre": "Pérdida de agua",
+      "area": "Obras sanitarias"
+    },
+    {
+      "id": "animal",
+      "nombre": "Animal suelto o herido",
+      "area": "Zoonosis"
+    }
   ],
   "cuadrillas": [
-    {"id": "obras-1", "nombre": "Cuadrilla de Obras 1", "area": "Obras públicas"},
-    {"id": "alumbrado-1", "nombre": "Cuadrilla de Alumbrado", "area": "Alumbrado"},
-    {"id": "verdes-1", "nombre": "Cuadrilla de Espacios Verdes", "area": "Espacios verdes"}
+    {
+      "id": "obras-1",
+      "nombre": "Cuadrilla de Obras 1",
+      "area": "Obras públicas"
+    },
+    {
+      "id": "alumbrado-1",
+      "nombre": "Cuadrilla de Alumbrado",
+      "area": "Alumbrado"
+    },
+    {
+      "id": "verdes-1",
+      "nombre": "Cuadrilla de Espacios Verdes",
+      "area": "Espacios verdes"
+    },
+    {
+      "id": "verdes-2",
+      "nombre": "Cuadrilla de Espacios Verdes 2",
+      "area": "Espacios verdes"
+    },
+    {
+      "id": "servicios-1",
+      "nombre": "Cuadrilla de Servicios Públicos",
+      "area": "Servicios públicos"
+    },
+    {
+      "id": "sanitarias-1",
+      "nombre": "Cuadrilla de Obras Sanitarias",
+      "area": "Obras sanitarias"
+    }
   ],
   "servicios_turno": [
-    {"id": "licencias", "nombre": "Licencias de conducir", "area": "Tránsito", "direccion": "(ejemplo) Oficina de Tránsito",
-     "duracion_min": 30, "dias": [1, 2, 3, 4, 5], "hora_inicio": "07:30", "hora_fin": "12:30", "capacidad": 2},
-    {"id": "castraciones", "nombre": "Castraciones", "area": "Zoonosis", "direccion": "(ejemplo) Quirófano móvil",
-     "duracion_min": 60, "dias": [2, 4], "hora_inicio": "08:00", "hora_fin": "12:00", "capacidad": 3}
+    {
+      "id": "licencias",
+      "nombre": "Licencias de conducir",
+      "area": "Tránsito",
+      "direccion": "(ejemplo) Oficina de Tránsito",
+      "duracion_min": 30,
+      "dias": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "hora_inicio": "07:30",
+      "hora_fin": "12:30",
+      "capacidad": 2
+    },
+    {
+      "id": "castraciones",
+      "nombre": "Castraciones",
+      "area": "Zoonosis",
+      "direccion": "(ejemplo) Quirófano móvil",
+      "duracion_min": 60,
+      "dias": [
+        2,
+        4
+      ],
+      "hora_inicio": "08:00",
+      "hora_fin": "12:00",
+      "capacidad": 3
+    }
   ],
   "obras": [
-    {"id": "ob-1", "nombre": "(ejemplo) Pavimento de 10 cuadras", "empresa": "(ejemplo) Constructora", "avance": 45,
-     "presupuesto": 180000000, "inicio": "2026-08-01", "fin_previsto": "2027-03-30"}
+    {
+      "id": "ob-1",
+      "nombre": "(ejemplo) Pavimento de 10 cuadras",
+      "empresa": "(ejemplo) Constructora",
+      "avance": 45,
+      "presupuesto": 180000000,
+      "inicio": "2026-08-01",
+      "fin_previsto": "2027-03-30"
+    }
+  ],
+  "feriados": [
+    {
+      "fecha": "2026-12-24",
+      "nombre": "Asueto administrativo de Nochebuena (ejemplo)",
+      "tipo": "asueto"
+    },
+    {
+      "fecha": "2027-04-23",
+      "nombre": "Aniversario de la localidad (ejemplo)",
+      "tipo": "asueto"
+    }
   ]
 }

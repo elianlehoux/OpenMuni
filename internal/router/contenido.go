@@ -313,11 +313,11 @@ func esquemaEntrada(base any, cl clase) map[string]any {
 	if cl != lectura {
 		if _, ok := props["token_confirmacion"]; !ok {
 			props["token_confirmacion"] = map[string]any{"type": "string",
-				"description": "token que devolvió la vista previa, si el organismo lo pide"}
+				"description": "solo en la segunda llamada: el token_confirmacion que devolvió la vista previa, después del sí del vecino"}
 		}
 		if _, ok := props["clave_idempotencia"]; !ok {
 			props["clave_idempotencia"] = map[string]any{"type": "string",
-				"description": "opcional; si no la mandás el router genera una"}
+				"description": "opcional; si no la mandás, el router la deriva del token_confirmacion (o genera una)"}
 		}
 	}
 	m["properties"] = props

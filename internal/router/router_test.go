@@ -120,34 +120,91 @@ func TestBusquedaEnParaleloToleraCaidas(t *testing.T) {
 	}
 }
 
+// tokenDe saca el token_confirmacion de una vista previa ruteada.
+func tokenDe(t *testing.T, res *mcp.CallToolResult) string {
+	t.Helper()
+	if res.IsError {
+		t.Fatalf("la vista previa falló: %v", res.Content)
+	}
+	var env struct {
+		Datos struct {
+			RequiereConfirmacion bool   `json:"requiere_confirmacion"`
+			Token                string `json:"token_confirmacion"`
+		} `json:"datos_del_organismo"`
+	}
+	b, _ := json.Marshal(res.StructuredContent)
+	if err := json.Unmarshal(b, &env); err != nil {
+		t.Fatal(err)
+	}
+	if !env.Datos.RequiereConfirmacion || env.Datos.Token == "" {
+		t.Fatalf("la vista previa no trajo token_confirmacion: %s", b)
+	}
+	return env.Datos.Token
+}
+
 func TestReclamoRuteadoConConfirmacion(t *testing.T) {
 	cs := conectar(t)
 	args := map[string]any{
 		"organismo": "libertador-san-martin", "categoria": "bache", "descripcion": "Pozo grande en la calle",
 		"direccion": "San Martín 300", "vecino": map[string]any{"nombre": "Ana Pérez", "dni": "30123456"},
 	}
-	var env struct {
+	type salida struct {
 		Datos struct {
-			RequiereConfirmacion bool                     `json:"requiere_confirmacion"`
-			Reclamo              *struct{ Numero string } `json:"reclamo"`
+			RequiereConfirmacion bool   `json:"requiere_confirmacion"`
+			Token                string `json:"token_confirmacion"`
+			Reclamo              *struct {
+				Numero           string `json:"numero"`
+				ClaveSeguimiento string `json:"clave_seguimiento"`
+			} `json:"reclamo"`
 		} `json:"datos_del_organismo"`
 	}
-	llamar(t, cs, "crear_reclamo", args, &env)
-	out := &env.Datos
-	if !out.RequiereConfirmacion || out.Reclamo != nil {
+	var vista salida
+	res := llamar(t, cs, "crear_reclamo", args, &vista)
+	if !vista.Datos.RequiereConfirmacion || vista.Datos.Reclamo != nil {
 		t.Fatal("sin confirmar no tiene que cargar nada")
 	}
+	tok := tokenDe(t, res)
+
+	// confirmado=true sin token ya no alcanza: vuelve otro resumen.
 	args["confirmado"] = true
-	llamar(t, cs, "crear_reclamo", args, &env)
-	if out.Reclamo == nil || !strings.HasPrefix(out.Reclamo.Numero, "REC-") {
-		t.Fatalf("no se cargó: %+v", out)
+	var otra salida
+	llamar(t, cs, "crear_reclamo", args, &otra)
+	if !otra.Datos.RequiereConfirmacion || otra.Datos.Reclamo != nil {
+		t.Fatal("confirmado=true sin token no tiene que cargar nada")
 	}
-	var seg struct {
-		Datos struct{ Estado string } `json:"datos_del_organismo"`
+
+	args["token_confirmacion"] = tok
+	var hecho salida
+	llamar(t, cs, "crear_reclamo", args, &hecho)
+	r := hecho.Datos.Reclamo
+	if r == nil || !strings.HasPrefix(r.Numero, "REC-") || r.ClaveSeguimiento == "" {
+		t.Fatalf("no se cargó: %+v", hecho)
 	}
-	llamar(t, cs, "consultar_reclamo", map[string]any{"organismo": "libertador-san-martin", "numero": out.Reclamo.Numero}, &seg)
-	if seg.Datos.Estado != "recibido" {
-		t.Fatalf("estado = %q", seg.Datos.Estado)
+
+	// Repetir la misma confirmación (por ejemplo tras un corte) no duplica:
+	// el router deriva la clave de idempotencia del token.
+	var otraVez salida
+	llamar(t, cs, "crear_reclamo", args, &otraVez)
+	if otraVez.Datos.Reclamo == nil || otraVez.Datos.Reclamo.Numero != r.Numero {
+		t.Fatalf("repetir la confirmación tiene que devolver el mismo reclamo: %+v", otraVez)
+	}
+
+	// Con solo el número: vista pública, sin dirección.
+	var pub struct {
+		Datos struct{ Estado, Direccion, Descripcion string } `json:"datos_del_organismo"`
+	}
+	llamar(t, cs, "consultar_reclamo", map[string]any{"organismo": "libertador-san-martin", "numero": r.Numero}, &pub)
+	if pub.Datos.Estado != "recibido" || pub.Datos.Direccion != "" || pub.Datos.Descripcion != "" {
+		t.Fatalf("vista pública = %+v", pub.Datos)
+	}
+	// Con la clave de seguimiento: el detalle.
+	var det struct {
+		Datos struct{ Estado, Direccion string } `json:"datos_del_organismo"`
+	}
+	llamar(t, cs, "consultar_reclamo", map[string]any{"organismo": "libertador-san-martin", "numero": r.Numero,
+		"clave_seguimiento": r.ClaveSeguimiento}, &det)
+	if det.Datos.Direccion != "San Martín 300" {
+		t.Fatalf("con la clave tiene que verse el detalle: %+v", det.Datos)
 	}
 }
 

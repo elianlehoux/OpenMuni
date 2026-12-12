@@ -3,6 +3,7 @@ package router
 import (
 	"context"
 	crand "crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -496,7 +497,7 @@ func (r *Router) Llamar(ctx context.Context, organismo, herramienta string, args
 		args = map[string]any{}
 	}
 	if cl != lectura {
-		args = conClave(args, t)
+		args = conClave(o.ID, herramienta, args, t)
 	}
 
 	intentos := 1
@@ -614,20 +615,35 @@ func (r *Router) falloNoSoportado(o *Organismo, herramienta string) *Fallo {
 }
 
 // conClave agrega una clave_idempotencia a una escritura si el organismo la
-// acepta y el modelo no mandó una. Si el organismo no la acepta (perfil 0.1),
-// se saca para no hacer fallar la llamada.
-func conClave(args map[string]any, t *mcp.Tool) map[string]any {
+// acepta y el modelo no mandó una. Si la llamada trae token_confirmacion, la
+// clave se deriva del token: repetir la misma confirmación (por ejemplo
+// después de un corte) devuelve lo que ya se hizo en vez de chocar con el
+// token usado o de duplicar la gestión. Sin token se genera una al azar.
+// Si el organismo no la acepta (perfil 0.1), se saca para no hacer fallar la
+// llamada.
+func conClave(organismo, herramienta string, args map[string]any, t *mcp.Tool) map[string]any {
 	acepta, abierto := propiedad(t.InputSchema, "clave_idempotencia")
 	_, tiene := args["clave_idempotencia"]
 	switch {
 	case acepta && !tiene:
 		args = clonar(args)
-		args["clave_idempotencia"] = nuevaClave()
+		if tok, _ := args["token_confirmacion"].(string); strings.TrimSpace(tok) != "" {
+			args["clave_idempotencia"] = claveDeToken(organismo, herramienta, strings.TrimSpace(tok))
+		} else {
+			args["clave_idempotencia"] = nuevaClave()
+		}
 	case tiene && !acepta && !abierto:
 		args = clonar(args)
 		delete(args, "clave_idempotencia")
 	}
 	return args
+}
+
+// claveDeToken deriva una clave de idempotencia estable de un token de
+// confirmación. No revela el token: es un resumen SHA-256 recortado.
+func claveDeToken(organismo, herramienta, token string) string {
+	h := sha256.Sum256([]byte("openmuni-router-idem-v1\x00" + organismo + "\x00" + herramienta + "\x00" + token))
+	return "om-t-" + hex.EncodeToString(h[:16])
 }
 
 // propiedad dice si un esquema de entrada declara una propiedad, y si acepta

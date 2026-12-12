@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"openmuni/internal/dominio"
 	"openmuni/internal/perfil"
 )
 
@@ -55,21 +56,40 @@ func llenar(res any, dst any) error {
 	return json.Unmarshal(bs, dst)
 }
 
-// uno ejecuta una operación que devuelve un objeto; si viene una lista, toma el primero.
+// errSinConfirmar: el sistema aceptó un alta pero no devolvió qué creó. No
+// es "no encontrado" (el alta pudo haberse hecho) y no conviene reintentarla.
+var errSinConfirmar = &dominio.Error{Tipo: dominio.Conflicto, Codigo: "resultado_desconocido",
+	Mensaje:  "el sistema del organismo no confirmó la operación",
+	QueHacer: "No la repitas: puede haberse registrado igual. Dale al vecino el contacto que devuelve info_municipio para verificarlo."}
+
+// uno ejecuta una operación que devuelve un objeto; si viene una lista, toma
+// el primero. En un alta, una respuesta vacía es errSinConfirmar.
 func (b *Backend) uno(ctx context.Context, op string, vars map[string]any, base map[string]any, dst any) error {
+	return b.unoDe(ctx, op, vars, base, dst, false)
+}
+
+func (b *Backend) alta(ctx context.Context, op string, vars map[string]any, base map[string]any, dst any) error {
+	return b.unoDe(ctx, op, vars, base, dst, true)
+}
+
+func (b *Backend) unoDe(ctx context.Context, op string, vars map[string]any, base map[string]any, dst any, esAlta bool) error {
 	res, err := b.m.Ejecutar(ctx, op, vars)
 	if err != nil {
 		return err
 	}
+	vacio := perfil.ErrNoEncontrado
+	if esAlta {
+		vacio = errSinConfirmar
+	}
 	if l, ok := res.([]any); ok {
 		if len(l) == 0 {
-			return perfil.ErrNoEncontrado
+			return vacio
 		}
 		res = l[0]
 	}
 	obj, _ := res.(map[string]any)
 	if obj == nil {
-		return perfil.ErrNoEncontrado
+		return vacio
 	}
 	for k, v := range base { // lo que el sistema no devuelve, se completa con lo enviado
 		if _, ok := obj[k]; !ok {
@@ -84,7 +104,11 @@ func (b *Backend) lista(ctx context.Context, op string, vars map[string]any, dst
 	if err != nil {
 		return err
 	}
-	if _, ok := res.([]any); !ok {
+	switch res.(type) {
+	case []any:
+	case nil: // sin resultados: lista vacía, no un elemento fantasma
+		res = []any{}
+	default:
 		res = []any{res}
 	}
 	return llenar(res, dst)
@@ -120,7 +144,7 @@ func (b *Backend) VerTramite(ctx context.Context, id string) (perfil.Tramite, er
 
 func (b *Backend) IniciarTramite(ctx context.Context, in perfil.NuevoTramite) (perfil.Expediente, error) {
 	var e perfil.Expediente
-	err := b.uno(ctx, perfil.HIniciarTramite, a(in), map[string]any{"tramite": in.TramiteID, "titular": in.Vecino.Nombre}, &e)
+	err := b.alta(ctx, perfil.HIniciarTramite, a(in), map[string]any{"tramite": in.TramiteID, "titular": in.Vecino.Nombre}, &e)
 	return e, err
 }
 
@@ -140,7 +164,7 @@ func (b *Backend) CrearReclamo(ctx context.Context, in perfil.NuevoReclamo) (per
 	var r perfil.Reclamo
 	v := a(in)
 	delete(v, "vecino")
-	err := b.uno(ctx, perfil.HCrearReclamo, a(in), v, &r)
+	err := b.alta(ctx, perfil.HCrearReclamo, a(in), v, &r)
 	return r, err
 }
 
@@ -164,7 +188,7 @@ func (b *Backend) TurnosDisponibles(ctx context.Context, servicioID, desde, hast
 
 func (b *Backend) ReservarTurno(ctx context.Context, in perfil.NuevaReserva) (perfil.Turno, error) {
 	var t perfil.Turno
-	err := b.uno(ctx, "reservar_turno", a(in), map[string]any{"servicio_id": in.ServicioID, "inicio": in.Inicio, "nombre": in.Vecino.Nombre}, &t)
+	err := b.alta(ctx, "reservar_turno", a(in), map[string]any{"servicio_id": in.ServicioID, "inicio": in.Inicio, "nombre": in.Vecino.Nombre}, &t)
 	return t, err
 }
 

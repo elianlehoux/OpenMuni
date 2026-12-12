@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"openmuni/internal/dominio"
 	"openmuni/internal/perfil"
 )
 
@@ -52,9 +53,10 @@ func TestBuscarTramitesSinAcentosYPlurales(t *testing.T) {
 			t.Errorf("buscar %q: no aparece %s en %v", q, want, l)
 		}
 	}
+	sem, _ := LeerSemilla("../../semillas/libertador-san-martin.json")
 	todos, _ := s.BuscarTramites(ctx, "")
-	if len(todos) != 9 {
-		t.Errorf("esperaba 9 trámites, hay %d", len(todos))
+	if len(todos) != len(sem.Tramites) {
+		t.Errorf("esperaba %d trámites, hay %d", len(sem.Tramites), len(todos))
 	}
 }
 
@@ -65,7 +67,7 @@ func TestReclamoConOrdenDeTrabajo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Numero != "REC-2026-000001" || r.Estado != ReclamoRecibido || r.Area != "Alumbrado" {
+	if _, ok := dominio.NormalizarNumero("REC", r.Numero); !ok || r.ClaveSeguimiento == "" || r.Estado != ReclamoRecibido || r.Area != "Alumbrado" {
 		t.Fatalf("reclamo inesperado: %+v", r)
 	}
 	if _, err := s.CambiarEstadoReclamo(ctx, r.Numero, ReclamoResuelto, "", ""); err == nil {
@@ -75,10 +77,10 @@ func TestReclamoConOrdenDeTrabajo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CerrarOrden(ctx, o.ID, "lámpara cambiada"); err != nil {
+	if _, err := s.CerrarOrden(ctx, o.ID, ResultadoRealizada, "lámpara cambiada"); err != nil {
 		t.Fatal(err)
 	}
-	r, _ = s.ConsultarReclamo(ctx, r.Numero)
+	r, _ = s.ReclamoInterno(ctx, r.Numero)
 	if r.Estado != ReclamoResuelto || len(r.Historial) != 3 {
 		t.Fatalf("esperaba resuelto con 3 movimientos: %+v", r)
 	}

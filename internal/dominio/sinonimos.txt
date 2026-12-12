@@ -1,0 +1,32 @@
+# Sinónimos de vecino para la búsqueda de trámites.
+#
+# Formato: palabras como las dice la gente = palabras del catálogo oficial.
+# A la izquierda van una o más expresiones separadas por comas; a la derecha,
+# las palabras que se suman a la búsqueda. Se comparan sin acentos, en
+# minúsculas y en singular, así que "Carnets" y "carnet" son lo mismo.
+# Una expresión de varias palabras solo aplica si están todas en la consulta.
+
+carnet, carné, brevet, registro de conducir, registro de manejar, manejar, conductor = licencia conducir
+kiosco, kiosko, quiosco, almacen, despensa, negocio, local, comercio, emprendimiento, tienda, rotiseria, verduleria, peluqueria = habilitacion comercial
+abrir un local, poner un negocio = habilitacion comercial
+basura, residuo, residuos, contenedor, bolsa, recoleccion, camion de la basura = recoleccion residuos
+escombro, cacharro, voluminoso, chatarra, ramas = residuos voluminosos retiro
+perro, gato, mascota, animal, cachorro, perra, gata = zoonosis mascota
+castrar, esterilizar, capar = castracion
+multa, fotomulta, infraccion, acta, contravencion = infraccion multa juzgado faltas
+tasa, boleta, impuesto, abl, inmobiliario, contribucion, cuota, factura, rentas = tasa rentas boleta
+pagar, pago, abonar, deuda = pago tasa boleta deuda
+luz, foco, farol, poste, lampara, luminaria, alumbrado, apagado = alumbrado luminaria
+pozo, bache, hundimiento, asfalto, pavimento, calle rota = bache pavimento
+arbol, rama, poda, raiz, tronco = poda arbol arbolado
+agua, caño, canilla, perdida = agua
+cloaca, cloacas, desague, pozo negro, camion atmosferico = cloaca desague
+documento, dni = documento identidad dni
+pasaporte, viajar al exterior = pasaporte
+partida, acta de nacimiento, nacimiento = partida nacimiento
+construir, edificar, ampliar, plano, obra, refaccion, permiso de obra = permiso edificacion obra privada
+cementerio, nicho, sepultura, difunto = cementerio
+feria, emprendedor, emprendedora, artesano = feria emprendedor
+comida, alimento, alimentos, gastronomia, cocinar = alimento manipulador bromatologia
+libre deuda, escribania, vender la casa = libre deuda certificado
+vencio, vencido, vencida, vence, renovar, renueva = renovacion

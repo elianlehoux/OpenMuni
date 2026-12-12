@@ -126,16 +126,56 @@ func TestReclamoEnElSistemaViejo(t *testing.T) {
 		t.Fatalf("categorías: %+v", cats)
 	}
 	args := map[string]any{"categoria": "LUM", "descripcion": "Luz apagada hace una semana", "direccion": "Belgrano 120",
-		"vecino": map[string]any{"nombre": "Ana Pérez", "dni": "30123456"}, "confirmado": true}
+		"vecino": map[string]any{"nombre": "Ana Pérez", "dni": "30123456"}}
+
+	// Primer paso: vista previa con token; todavía no se cargó nada.
+	var vista struct {
+		RequiereConfirmacion bool   `json:"requiere_confirmacion"`
+		Token                string `json:"token_confirmacion"`
+		Reclamo              *perfil.Reclamo
+	}
+	llamar(t, cs, "crear_reclamo", args, &vista)
+	if !vista.RequiereConfirmacion || vista.Token == "" || vista.Reclamo != nil {
+		t.Fatalf("vista previa: %+v", vista)
+	}
+	// confirmado=true sin token no alcanza.
+	args["confirmado"] = true
+	var otra struct{ Reclamo *perfil.Reclamo }
+	llamar(t, cs, "crear_reclamo", args, &otra)
+	if otra.Reclamo != nil {
+		t.Fatal("confirmado=true sin token no tiene que cargar el reclamo")
+	}
+
+	// Segundo paso: con el token.
+	args["token_confirmacion"] = vista.Token
 	var out struct{ Reclamo *perfil.Reclamo }
 	llamar(t, cs, "crear_reclamo", args, &out)
 	if out.Reclamo == nil || out.Reclamo.Numero != "INC-00001" || out.Reclamo.Estado != "recibido" {
 		t.Fatalf("reclamo: %+v", out.Reclamo)
 	}
+	// El token sirve una sola vez.
+	if res := llamar(t, cs, "crear_reclamo", args, nil); !res.IsError {
+		t.Fatal("el mismo token no puede cargar otro reclamo")
+	}
+
+	// El sistema viejo no entrega clave de seguimiento: con el número se ve la
+	// vista pública (estado, categoría y fechas), sin dirección ni descripción.
 	var r perfil.Reclamo
 	llamar(t, cs, "consultar_reclamo", map[string]any{"numero": "INC-00001"}, &r)
-	if r.Direccion != "Belgrano 120" || r.Categoria != "LUM" {
+	if r.Categoria != "LUM" || r.Estado != "recibido" || r.Direccion != "" || r.Descripcion != "" {
 		t.Fatalf("seguimiento: %+v", r)
+	}
+}
+
+func TestCategoriaInexistenteSeRechazaEnLaVistaPrevia(t *testing.T) {
+	cs := sesion(t, "../../conectores/villa-ejemplo.yaml")
+	res := llamar(t, cs, "crear_reclamo", map[string]any{"categoria": "XYZ", "descripcion": "algo", "direccion": "Belgrano 120"}, nil)
+	if !res.IsError {
+		t.Fatal("una categoría que no existe tiene que rechazarse antes del resumen")
+	}
+	b, _ := json.Marshal(res.StructuredContent)
+	if !strings.Contains(string(b), "categoria_inexistente") || !strings.Contains(string(b), "que_hacer") {
+		t.Fatalf("error: %s", b)
 	}
 }
 

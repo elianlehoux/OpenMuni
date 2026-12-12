@@ -198,8 +198,9 @@ func (p *paso) llamar(ctx context.Context, herramienta string, args map[string]a
 	return json.Unmarshal(b, out)
 }
 
-// confirmar repite una acción con confirmado=true y, si la vista previa
-// trajo token_confirmacion (perfil 0.2), lo agrega.
+// confirmar prepara la segunda llamada de una acción en dos pasos: agrega el
+// token_confirmacion de la vista previa (sin él no se ejecuta nada) y
+// confirmado=true, que solo lo usan los organismos con el perfil 0.1.
 func confirmar(args map[string]any, vista map[string]any) {
 	args["confirmado"] = true
 	if tok, ok := vista["token_confirmacion"].(string); ok && tok != "" {
@@ -268,24 +269,22 @@ func Guion(ctx context.Context, cs *mcp.ClientSession, w io.Writer) error {
 	}
 	rec := map[string]any{"organismo": "libertador-san-martin", "categoria": cat, "descripcion": "Luminaria apagada hace una semana",
 		"direccion": "Calle de ejemplo 123", "vecino": vecina}
-	var r1 struct {
-		RequiereConfirmacion bool            `json:"requiere_confirmacion"`
-		Resumen              string          `json:"resumen"`
-		Reclamo              *perfil.Reclamo `json:"reclamo"`
-	}
 	var vista map[string]any
 	if err := p.llamar(ctx, "crear_reclamo", rec, &vista); err != nil {
 		return err
 	}
 	fmt.Fprintf(w, "   resumen: %v\n", vista["resumen"])
 	confirmar(rec, vista)
+	var r1 struct {
+		Reclamo *perfil.Reclamo `json:"reclamo"`
+	}
 	if err := p.llamar(ctx, "crear_reclamo", rec, &r1); err != nil {
 		return err
 	}
 	if r1.Reclamo == nil {
 		return errors.New("no se creó el reclamo")
 	}
-	fmt.Fprintf(w, "   reclamo %s, estado %s\n", r1.Reclamo.Numero, r1.Reclamo.Estado)
+	fmt.Fprintf(w, "   reclamo %s, estado %s (con clave de seguimiento para ver el detalle)\n", r1.Reclamo.Numero, r1.Reclamo.Estado)
 
 	p.titulo("Consulta un expediente en Villa Ejemplo, que tiene un sistema viejo enchufado con un conector generado")
 	var ex struct {
@@ -316,15 +315,17 @@ func Guion(ctx context.Context, cs *mcp.ClientSession, w io.Writer) error {
 		return errors.New("no hay cupos")
 	}
 	fmt.Fprintf(w, "   %d horarios libres; el primero es %s\n", len(cupos.Cupos), cupos.Cupos[0].Inicio)
-	var t struct {
-		Turno *perfil.Turno `json:"turno"`
-	}
-	res := map[string]any{"organismo": "nacional", "servicio_id": svs.Servicios[0].ID, "inicio": cupos.Cupos[0].Inicio, "vecino": vecina}
+	res := map[string]any{"organismo": "nacional", "servicio_id": svs.Servicios[0].ID,
+		"inicio": cupos.Cupos[0].Inicio, "vecino": vecina}
 	var vistaTurno map[string]any
 	if err := p.llamar(ctx, "reservar_turno", res, &vistaTurno); err != nil {
 		return err
 	}
+	fmt.Fprintf(w, "   resumen: %v\n", vistaTurno["resumen"])
 	confirmar(res, vistaTurno)
+	var t struct {
+		Turno *perfil.Turno `json:"turno"`
+	}
 	if err := p.llamar(ctx, "reservar_turno", res, &t); err != nil {
 		return err
 	}

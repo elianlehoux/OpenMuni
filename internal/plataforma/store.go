@@ -1,25 +1,40 @@
 // Package plataforma es la plataforma municipal open source: catálogo de
 // trámites, expedientes, reclamos con órdenes de trabajo y turnos, guardados
-// en SQLite. Implementa perfil.Backend para exponerse por MCP.
+// en SQLite. Implementa perfil.Backend (y sus extensiones opcionales) para
+// exponerse por MCP, y sirve además una API REST y un panel de gestión.
+//
+// Reglas de concurrencia: toda escritura corre en una transacción inmediata
+// (BEGIN IMMEDIATE) con busy_timeout, así dos procesos sobre el mismo archivo
+// se turnan en lugar de pisarse, y las verificaciones (cupo libre, estado de
+// una orden) se hacen dentro de la misma transacción que escribe.
 package plataforma
 
 import (
 	"context"
 	"database/sql"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	_ "time/tzdata"
 
 	_ "modernc.org/sqlite"
+
+	"openmuni/internal/dominio"
 	"openmuni/internal/perfil"
 )
 
-// Estados de reclamos y órdenes de trabajo.
+// ZonaPorDefecto es la zona horaria de los municipios argentinos.
+const ZonaPorDefecto = "America/Argentina/Buenos_Aires"
+
+// Estados de reclamos.
 const (
 	ReclamoRecibido  = "recibido"
 	ReclamoAsignado  = "asignado"
@@ -31,106 +46,234 @@ const (
 var transicionesReclamo = map[string][]string{
 	ReclamoRecibido: {ReclamoAsignado, ReclamoRechazado},
 	ReclamoAsignado: {ReclamoEnCurso, ReclamoResuelto, ReclamoRechazado},
-	ReclamoEnCurso:  {ReclamoResuelto},
+	ReclamoEnCurso:  {ReclamoResuelto, ReclamoRechazado},
 }
+
+// Prefijos de los números públicos.
+const (
+	prefijoReclamo    = "REC"
+	prefijoExpediente = "EXP"
+	prefijoTurno      = "TUR"
+)
 
 // Store guarda todo lo de un municipio.
 type Store struct {
 	db   *sql.DB
 	muni perfil.Municipio
 	loc  *time.Location
-	now  func() time.Time
-	mu   sync.Mutex // serializa numeración y reservas
+	now  atomic.Pointer[func() time.Time]
+	// mu serializa las escrituras de este proceso; entre procesos las
+	// serializa SQLite con BEGIN IMMEDIATE y busy_timeout.
+	mu sync.Mutex
+	// ultimaPurga evita limpiar las tablas auxiliares en cada escritura.
+	ultimaPurga atomic.Int64
 }
 
-const esquema = `
-PRAGMA journal_mode=WAL;
-PRAGMA foreign_keys=ON;
-CREATE TABLE IF NOT EXISTS tramites (
-  id TEXT PRIMARY KEY, nombre TEXT NOT NULL, area TEXT, descripcion TEXT,
-  requisitos TEXT NOT NULL DEFAULT '[]', costo TEXT, plazo TEXT, donde TEXT,
-  online INTEGER NOT NULL DEFAULT 0, servicio_turno TEXT, campos TEXT NOT NULL DEFAULT '[]',
-  palabras TEXT NOT NULL DEFAULT '');
-CREATE TABLE IF NOT EXISTS expedientes (
-  numero TEXT PRIMARY KEY, tramite_id TEXT NOT NULL REFERENCES tramites(id),
-  titular TEXT NOT NULL, dni TEXT NOT NULL, email TEXT, telefono TEXT,
-  datos TEXT NOT NULL DEFAULT '{}', estado TEXT NOT NULL, area_actual TEXT, creado TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS movimientos_expediente (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, numero TEXT NOT NULL REFERENCES expedientes(numero),
-  fecha TEXT NOT NULL, oficina TEXT, detalle TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS categorias_reclamo (
-  id TEXT PRIMARY KEY, nombre TEXT NOT NULL, area TEXT);
-CREATE TABLE IF NOT EXISTS reclamos (
-  numero TEXT PRIMARY KEY, categoria_id TEXT NOT NULL REFERENCES categorias_reclamo(id),
-  descripcion TEXT NOT NULL, direccion TEXT NOT NULL, lat REAL, lon REAL,
-  estado TEXT NOT NULL, area TEXT, nombre TEXT, dni TEXT, email TEXT, telefono TEXT, creado TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS historial_reclamo (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, numero TEXT NOT NULL REFERENCES reclamos(numero),
-  fecha TEXT NOT NULL, oficina TEXT, detalle TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS cuadrillas (id TEXT PRIMARY KEY, nombre TEXT NOT NULL, area TEXT);
-CREATE TABLE IF NOT EXISTS ordenes_trabajo (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, reclamo TEXT NOT NULL REFERENCES reclamos(numero),
-  cuadrilla_id TEXT NOT NULL REFERENCES cuadrillas(id), estado TEXT NOT NULL,
-  notas TEXT, creada TEXT NOT NULL, cerrada TEXT);
-CREATE TABLE IF NOT EXISTS servicios_turno (
-  id TEXT PRIMARY KEY, nombre TEXT NOT NULL, area TEXT, direccion TEXT,
-  duracion_min INTEGER NOT NULL, dias TEXT NOT NULL, hora_inicio TEXT NOT NULL,
-  hora_fin TEXT NOT NULL, capacidad INTEGER NOT NULL DEFAULT 1);
-CREATE TABLE IF NOT EXISTS turnos (
-  codigo TEXT PRIMARY KEY, servicio_id TEXT NOT NULL REFERENCES servicios_turno(id),
-  inicio TEXT NOT NULL, nombre TEXT NOT NULL, dni TEXT NOT NULL, email TEXT, telefono TEXT,
-  estado TEXT NOT NULL, creado TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS turnos_servicio_inicio ON turnos(servicio_id, inicio, estado);
-CREATE TABLE IF NOT EXISTS obras (
-  id TEXT PRIMARY KEY, nombre TEXT NOT NULL, empresa TEXT, avance INTEGER NOT NULL DEFAULT 0,
-  presupuesto REAL, inicio TEXT, fin_previsto TEXT, lat REAL, lon REAL);
-CREATE TABLE IF NOT EXISTS contadores (clave TEXT PRIMARY KEY, valor INTEGER NOT NULL);
-`
+//go:embed migraciones/*.sql
+var archivosMigracion embed.FS
 
-// Abrir abre (o crea) la base del municipio. ruta ":memory:" sirve para tests.
+//go:embed feriados_nacionales.json
+var feriadosNacionalesJSON []byte
+
+// migraciones devuelve los scripts en orden. La versión de la base
+// (PRAGMA user_version) es la cantidad de scripts aplicados.
+func migraciones() ([]string, error) {
+	nombres, err := fs.Glob(archivosMigracion, "migraciones/*.sql")
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(nombres)
+	out := make([]string, 0, len(nombres))
+	for _, n := range nombres {
+		b, err := archivosMigracion.ReadFile(n)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, string(b))
+	}
+	return out, nil
+}
+
+// VersionEsquema es la versión de base que deja Abrir.
+func VersionEsquema() int {
+	m, _ := migraciones()
+	return len(m)
+}
+
+// busyTimeoutMS es cuánto espera una conexión a que otra suelte la base.
+const busyTimeoutMS = 10000
+
+// Abrir abre (o crea) la base del municipio y la lleva a la última versión
+// del esquema. ruta ":memory:" sirve para pruebas. zona vacía usa
+// ZonaPorDefecto.
 func Abrir(ruta string, muni perfil.Municipio, zona string) (*Store, error) {
-	dsn := ruta
-	if ruta == ":memory:" {
-		// Una base en memoria compartida por todas las conexiones del pool.
-		dsn = fmt.Sprintf("file:mem%d?mode=memory&cache=shared", time.Now().UnixNano())
+	if zona == "" {
+		zona = ZonaPorDefecto
+	}
+	loc, err := time.LoadLocation(zona)
+	if err != nil {
+		return nil, fmt.Errorf("zona horaria %q: %w", zona, err)
+	}
+	params := fmt.Sprintf("_pragma=busy_timeout(%d)&_pragma=foreign_keys(1)&_txlock=immediate", busyTimeoutMS)
+	var dsn string
+	memoria := ruta == ":memory:"
+	switch {
+	case memoria:
+		// Una base en memoria compartida por las conexiones del pool.
+		dsn = fmt.Sprintf("file:openmuni-mem-%d?mode=memory&cache=shared&%s", time.Now().UnixNano(), params)
+	case strings.ContainsAny(ruta, "?#"):
+		return nil, fmt.Errorf("la ruta de la base no puede tener '?' ni '#': %q", ruta)
+	default:
+		dsn = "file:" + strings.TrimPrefix(ruta, "file:") + "?" + params +
+			"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1) // SQLite: un escritor; simple y sin "database is locked"
-	if _, err := db.Exec(esquema); err != nil {
-		return nil, fmt.Errorf("creando esquema: %w", err)
+	if memoria {
+		// La caché compartida bloquea por tabla y no respeta busy_timeout:
+		// en memoria alcanza con una conexión.
+		db.SetMaxOpenConns(1)
+	} else {
+		// WAL: varios lectores y un escritor a la vez.
+		db.SetMaxOpenConns(8)
+		db.SetMaxIdleConns(4)
 	}
-	if zona == "" {
-		zona = "America/Argentina/Cordoba"
-	}
-	loc, err := time.LoadLocation(zona)
-	if err != nil {
+	s := &Store{db: db, muni: muni, loc: loc}
+	ahora := time.Now
+	s.now.Store(&ahora)
+	if err := s.migrar(context.Background()); err != nil {
+		db.Close()
 		return nil, err
 	}
-	return &Store{db: db, muni: muni, loc: loc, now: time.Now}, nil
+	return s, nil
+}
+
+func (s *Store) migrar(ctx context.Context) error {
+	ms, err := migraciones()
+	if err != nil {
+		return err
+	}
+	for i, m := range ms {
+		v := i + 1
+		err := s.escribir(ctx, func(tx *sql.Tx) error {
+			var actual int
+			if err := tx.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&actual); err != nil {
+				return err
+			}
+			if actual > len(ms) {
+				return fmt.Errorf("la base está en la versión %d y este programa conoce hasta la %d: actualizá OpenMuni", actual, len(ms))
+			}
+			if actual >= v {
+				return nil
+			}
+			if _, err := tx.ExecContext(ctx, m); err != nil {
+				return fmt.Errorf("migración %d: %w", v, err)
+			}
+			_, err := tx.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, v))
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Cerrar cierra la base.
 func (s *Store) Cerrar() error { return s.db.Close() }
 
-// FijarReloj permite fijar la hora en tests.
-func (s *Store) FijarReloj(f func() time.Time) { s.now = f }
+// FijarReloj permite fijar la hora en pruebas.
+func (s *Store) FijarReloj(f func() time.Time) { s.now.Store(&f) }
 
-func (s *Store) ahora() time.Time { return s.now().In(s.loc) }
+func (s *Store) ahora() time.Time { return (*s.now.Load())().In(s.loc) }
 
-func (s *Store) siguiente(ctx context.Context, tx *sql.Tx, prefijo string) (string, error) {
-	anio := s.ahora().Year()
-	clave := fmt.Sprintf("%s-%d", prefijo, anio)
-	var n int
-	err := tx.QueryRowContext(ctx, `INSERT INTO contadores(clave, valor) VALUES(?, 1)
-		ON CONFLICT(clave) DO UPDATE SET valor = valor + 1 RETURNING valor`, clave).Scan(&n)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("%s-%06d", clave, n), nil
+// Municipio devuelve los datos del organismo.
+// Ahora es la hora del organismo según el reloj del Store (perfil.ConReloj).
+func (s *Store) Ahora() time.Time { return s.ahora() }
+
+func (s *Store) Municipio() perfil.Municipio { return s.muni }
+
+// ---- Transacciones ----
+
+// consultor es lo común a *sql.DB y *sql.Tx.
+type consultor interface {
+	ExecContext(ctx context.Context, q string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, q string, args ...any) *sql.Row
 }
+
+// escribir corre f en una transacción inmediata. Dentro de f solo se usa tx:
+// con una base en memoria hay una sola conexión.
+func (s *Store) escribir(ctx context.Context, f func(tx *sql.Tx) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := f(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// purgar borra, como mucho una vez por minuto, lo vencido de las tablas
+// auxiliares: idempotencia (24 h), confirmaciones e intentos fallidos.
+func (s *Store) purgar(ctx context.Context, tx *sql.Tx) error {
+	ahora := s.ahora()
+	ult := s.ultimaPurga.Load()
+	if ahora.Unix()-ult < 60 && ahora.Unix() >= ult {
+		return nil
+	}
+	s.ultimaPurga.Store(ahora.Unix())
+	for _, q := range []struct {
+		sql   string
+		corte time.Time
+	}{
+		{`DELETE FROM idempotencia WHERE creado < ?`, ahora.Add(-vigenciaIdempotencia)},
+		{`DELETE FROM confirmaciones_usadas WHERE vence < ?`, ahora},
+		{`DELETE FROM intentos_fallidos WHERE momento < ?`, ahora.Add(-perfil.VentanaIntentos)},
+	} {
+		if _, err := tx.ExecContext(ctx, q.sql, q.corte.UTC().Format(time.RFC3339)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// numeroLibre genera un número público que no esté usado en la tabla.
+func numeroLibre(ctx context.Context, tx *sql.Tx, prefijo, tabla, columna string) (string, error) {
+	for range 10 {
+		n := dominio.NuevoNumero(prefijo)
+		var x int
+		err := tx.QueryRowContext(ctx, `SELECT 1 FROM `+tabla+` WHERE `+columna+`=?`, n).Scan(&x)
+		if errors.Is(err, sql.ErrNoRows) {
+			return n, nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	return "", errors.New("no se pudo generar un número libre")
+}
+
+// canonico lleva un número dictado por el vecino a la forma guardada. Acepta
+// el formato nuevo (con control) y el de la versión 0.1 (REC-2026-000001).
+func canonico(prefijo, v string) (string, bool) {
+	if n, ok := dominio.NormalizarNumero(prefijo, v); ok {
+		return n, true
+	}
+	v = strings.ToUpper(strings.TrimSpace(v))
+	if _, err := dominio.ID("numero", v, ""); err != nil || !strings.HasPrefix(v, prefijo+"-") {
+		return "", false
+	}
+	return v, true
+}
+
+func (s *Store) marcaTiempo() string { return s.ahora().Format(time.RFC3339) }
 
 // ---- Semillas ----
 
@@ -142,6 +285,9 @@ type Semilla struct {
 	Cuadrillas []Cuadrilla        `json:"cuadrillas"`
 	Servicios  []ServicioSemilla  `json:"servicios_turno"`
 	Obras      []Obra             `json:"obras"`
+	// Feriados son los asuetos y feriados locales (los nacionales vienen
+	// incluidos en la plataforma).
+	Feriados []Feriado `json:"feriados"`
 }
 
 // TramiteSemilla agrega palabras clave para la búsqueda.
@@ -168,15 +314,33 @@ type Cuadrilla struct {
 
 // Obra pública (módulo de obras / gobierno abierto).
 type Obra struct {
-	ID          string  `json:"id"`
-	Nombre      string  `json:"nombre"`
-	Empresa     string  `json:"empresa"`
-	Avance      int     `json:"avance"`
-	Presupuesto float64 `json:"presupuesto"`
-	Inicio      string  `json:"inicio"`
-	FinPrevisto string  `json:"fin_previsto"`
-	Lat         float64 `json:"lat"`
-	Lon         float64 `json:"lon"`
+	ID          string   `json:"id"`
+	Nombre      string   `json:"nombre"`
+	Empresa     string   `json:"empresa,omitempty"`
+	Avance      int      `json:"avance"`
+	Presupuesto float64  `json:"presupuesto,omitempty"`
+	Inicio      string   `json:"inicio,omitempty"`
+	FinPrevisto string   `json:"fin_previsto,omitempty"`
+	Lat         *float64 `json:"lat,omitempty"`
+	Lon         *float64 `json:"lon,omitempty"`
+}
+
+// Feriado o asueto: ese día no se dan turnos.
+type Feriado struct {
+	Fecha  string `json:"fecha"` // AAAA-MM-DD
+	Nombre string `json:"nombre"`
+	Tipo   string `json:"tipo,omitempty"` // nacional, puente, no_laborable, local
+}
+
+// FeriadosNacionales devuelve el calendario nacional que trae la plataforma.
+func FeriadosNacionales() ([]Feriado, error) {
+	var f struct {
+		Feriados []Feriado `json:"feriados"`
+	}
+	if err := json.Unmarshal(feriadosNacionalesJSON, &f); err != nil {
+		return nil, err
+	}
+	return f.Feriados, nil
 }
 
 // LeerSemilla lee un archivo JSON de semilla.
@@ -186,473 +350,157 @@ func LeerSemilla(ruta string) (Semilla, error) {
 	if err != nil {
 		return sem, err
 	}
-	err = json.Unmarshal(b, &sem)
-	return sem, err
+	if err := json.Unmarshal(b, &sem); err != nil {
+		return sem, fmt.Errorf("%s: %w", ruta, err)
+	}
+	return sem, sem.Validar()
 }
 
-// Cargar inserta (o reemplaza) la semilla. Es idempotente.
+// Validar controla que la semilla sea coherente antes de cargarla.
+func (sem Semilla) Validar() error {
+	ids := map[string]bool{}
+	for _, t := range sem.Tramites {
+		if _, err := dominio.ID("tramite.id", t.ID, ""); err != nil || t.Nombre == "" || ids["t:"+t.ID] {
+			return fmt.Errorf("semilla: trámite %q inválido o repetido", t.ID)
+		}
+		ids["t:"+t.ID] = true
+	}
+	for _, c := range sem.Categorias {
+		if _, err := dominio.ID("categoria.id", c.ID, ""); err != nil || c.Nombre == "" || ids["c:"+c.ID] {
+			return fmt.Errorf("semilla: categoría %q inválida o repetida", c.ID)
+		}
+		ids["c:"+c.ID] = true
+	}
+	for _, v := range sem.Servicios {
+		if _, err := dominio.ID("servicio.id", v.ID, ""); err != nil || v.DuracionMin <= 0 {
+			return fmt.Errorf("semilla: servicio %q inválido", v.ID)
+		}
+		a, b := minutos(v.HoraInicio), minutos(v.HoraFin)
+		if a < 0 || b < 0 || b <= a {
+			return fmt.Errorf("semilla: servicio %q con horario inválido", v.ID)
+		}
+	}
+	for _, f := range sem.Feriados {
+		if _, err := time.Parse(time.DateOnly, f.Fecha); err != nil {
+			return fmt.Errorf("semilla: feriado con fecha inválida %q", f.Fecha)
+		}
+	}
+	return nil
+}
+
+// Cargar inserta lo que falta de la semilla, sin pisar lo que ya está en la
+// base (un empleado pudo haber corregido un trámite o una agenda). Es
+// idempotente y se puede correr con datos vivos.
 func (s *Store) Cargar(ctx context.Context, sem Semilla) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+	if err := sem.Validar(); err != nil {
+		return err
+	}
+	nac, err := FeriadosNacionales()
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
-	for _, t := range sem.Tramites {
-		req, _ := json.Marshal(nn(t.Requisitos))
-		campos, _ := json.Marshal(nnc(t.Campos))
-		pal := strings.ToLower(strings.Join(append(t.Palabras, t.Nombre, t.Area, t.Descripcion), " "))
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO tramites
-			(id,nombre,area,descripcion,requisitos,costo,plazo,donde,online,servicio_turno,campos,palabras)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, t.ID, t.Nombre, t.Area, t.Descripcion, string(req), t.Costo, t.Plazo,
-			t.Donde, t.Online, t.ServicioTurno, string(campos), sinAcentos(pal)); err != nil {
-			return err
+	return s.escribir(ctx, func(tx *sql.Tx) error {
+		for _, t := range sem.Tramites {
+			req, _ := json.Marshal(nn(t.Requisitos))
+			campos, _ := json.Marshal(nn(t.Campos))
+			pal, _ := json.Marshal(nn(t.Palabras))
+			if _, err := tx.ExecContext(ctx, `INSERT INTO tramites
+				(id,nombre,area,descripcion,requisitos,costo,plazo,donde,online,servicio_turno,campos,palabras)
+				VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, t.ID, t.Nombre, t.Area, t.Descripcion, string(req),
+				t.Costo, t.Plazo, t.Donde, t.Online, t.ServicioTurno, string(campos), string(pal)); err != nil {
+				return err
+			}
 		}
-	}
-	for _, c := range sem.Categorias {
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO categorias_reclamo(id,nombre,area) VALUES(?,?,?)`, c.ID, c.Nombre, c.Area); err != nil {
-			return err
+		for _, c := range sem.Categorias {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO categorias_reclamo(id,nombre,area) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING`,
+				c.ID, c.Nombre, c.Area); err != nil {
+				return err
+			}
 		}
-	}
-	for _, c := range sem.Cuadrillas {
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO cuadrillas(id,nombre,area) VALUES(?,?,?)`, c.ID, c.Nombre, c.Area); err != nil {
-			return err
+		for _, c := range sem.Cuadrillas {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO cuadrillas(id,nombre,area) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING`,
+				c.ID, c.Nombre, c.Area); err != nil {
+				return err
+			}
 		}
-	}
-	for _, v := range sem.Servicios {
-		dias, _ := json.Marshal(v.Dias)
-		capac := v.Capacidad
-		if capac < 1 {
-			capac = 1
+		for _, v := range sem.Servicios {
+			dias, _ := json.Marshal(v.Dias)
+			if _, err := tx.ExecContext(ctx, `INSERT INTO servicios_turno
+				(id,nombre,area,direccion,duracion_min,dias,hora_inicio,hora_fin,capacidad) VALUES(?,?,?,?,?,?,?,?,?)
+				ON CONFLICT(id) DO NOTHING`,
+				v.ID, v.Nombre, v.Area, v.Direccion, v.DuracionMin, string(dias), v.HoraInicio, v.HoraFin, max(v.Capacidad, 1)); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO servicios_turno
-			(id,nombre,area,direccion,duracion_min,dias,hora_inicio,hora_fin,capacidad) VALUES(?,?,?,?,?,?,?,?,?)`,
-			v.ID, v.Nombre, v.Area, v.Direccion, v.DuracionMin, string(dias), v.HoraInicio, v.HoraFin, capac); err != nil {
-			return err
+		for _, o := range sem.Obras {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO obras(id,nombre,empresa,avance,presupuesto,inicio,fin_previsto,lat,lon)
+				VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, o.ID, o.Nombre, o.Empresa, o.Avance, o.Presupuesto,
+				o.Inicio, o.FinPrevisto, o.Lat, o.Lon); err != nil {
+				return err
+			}
 		}
-	}
-	for _, o := range sem.Obras {
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO obras(id,nombre,empresa,avance,presupuesto,inicio,fin_previsto,lat,lon)
-			VALUES(?,?,?,?,?,?,?,?,?)`, o.ID, o.Nombre, o.Empresa, o.Avance, o.Presupuesto, o.Inicio, o.FinPrevisto, o.Lat, o.Lon); err != nil {
-			return err
+		for _, l := range [][]Feriado{nac, sem.Feriados} {
+			for _, f := range l {
+				if _, err := tx.ExecContext(ctx, `INSERT INTO feriados(fecha,nombre,tipo) VALUES(?,?,?) ON CONFLICT(fecha) DO NOTHING`,
+					f.Fecha, f.Nombre, siVacio(f.Tipo, "local")); err != nil {
+					return err
+				}
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
-// ---- perfil.Backend ----
+// ---- perfil.Backend: datos del organismo ----
 
-var _ perfil.Backend = (*Store)(nil)
+var (
+	_ perfil.Backend                = (*Store)(nil)
+	_ perfil.ConSeguimiento         = (*Store)(nil)
+	_ perfil.Prevalidador           = (*Store)(nil)
+	_ perfil.RegistroConfirmaciones = (*Store)(nil)
+	_ perfil.LimitaIntentos         = (*Store)(nil)
+	_ perfil.ConReloj               = (*Store)(nil)
+)
 
 // Info del municipio.
-func (s *Store) Info(context.Context) (perfil.Municipio, error) { return s.muni, nil }
+func (s *Store) Info(context.Context) (perfil.Municipio, error) {
+	m := s.muni
+	m.Funciones = s.Capacidades().Lista()
+	return m, nil
+}
 
 // Capacidades: la plataforma ofrece todo.
 func (s *Store) Capacidades() perfil.Capacidades {
 	return perfil.Capacidades{Tramites: true, IniciarTramites: true, Expedientes: true, Reclamos: true, Turnos: true}
 }
 
-// BuscarTramites busca por palabras (todas deben aparecer), sin importar acentos.
-func (s *Store) BuscarTramites(ctx context.Context, texto string) ([]perfil.TramiteResumen, error) {
-	q := `SELECT id,nombre,area,online FROM tramites`
-	var args []any
-	var conds []string
-	for _, p := range strings.Fields(sinAcentos(strings.ToLower(texto))) {
-		if len(p) < 3 { // descarta "de", "la", etc.
-			continue
+// Prevalidar chequea las reglas propias de la plataforma antes de que el
+// vecino vea el resumen, para que nada falle después del "sí".
+func (s *Store) Prevalidar(ctx context.Context, herramienta string, entrada any) error {
+	switch herramienta {
+	case perfil.HReservarTurno:
+		in, ok := entrada.(perfil.NuevaReserva)
+		if !ok {
+			return nil
 		}
-		conds = append(conds, "palabras LIKE ?")
-		args = append(args, "%"+strings.TrimSuffix(p, "s")+"%")
-	}
-	if len(conds) > 0 {
-		q += " WHERE " + strings.Join(conds, " AND ")
-	}
-	q += " ORDER BY nombre"
-	rows, err := s.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []perfil.TramiteResumen
-	for rows.Next() {
-		var t perfil.TramiteResumen
-		if err := rows.Scan(&t.ID, &t.Nombre, &t.Area, &t.Online); err != nil {
-			return nil, err
+		_, err := s.validarReserva(ctx, s.db, in)
+		return err
+	case perfil.HCrearReclamo:
+		in, ok := entrada.(perfil.NuevoReclamo)
+		if !ok {
+			return nil
 		}
-		t.Organismo = s.muni.ID
-		out = append(out, t)
+		_, err := s.areaCategoria(ctx, s.db, in.Categoria)
+		return err
 	}
-	return out, rows.Err()
-}
-
-// VerTramite devuelve la ficha.
-func (s *Store) VerTramite(ctx context.Context, id string) (perfil.Tramite, error) {
-	var t perfil.Tramite
-	var req, campos string
-	var serv sql.NullString
-	err := s.db.QueryRowContext(ctx, `SELECT id,nombre,area,descripcion,requisitos,costo,plazo,donde,online,servicio_turno,campos
-		FROM tramites WHERE id=?`, id).Scan(&t.ID, &t.Nombre, &t.Area, &t.Descripcion, &req, &t.Costo, &t.Plazo, &t.Donde, &t.Online, &serv, &campos)
-	if errors.Is(err, sql.ErrNoRows) {
-		return t, fmt.Errorf("trámite %q: %w", id, perfil.ErrNoEncontrado)
-	}
-	if err != nil {
-		return t, err
-	}
-	t.ServicioTurno = serv.String
-	_ = json.Unmarshal([]byte(req), &t.Requisitos)
-	_ = json.Unmarshal([]byte(campos), &t.Campos)
-	return t, nil
-}
-
-// IniciarTramite abre un expediente.
-func (s *Store) IniciarTramite(ctx context.Context, in perfil.NuevoTramite) (perfil.Expediente, error) {
-	t, err := s.VerTramite(ctx, in.TramiteID)
-	if err != nil {
-		return perfil.Expediente{}, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return perfil.Expediente{}, err
-	}
-	defer tx.Rollback()
-	num, err := s.siguiente(ctx, tx, "EXP")
-	if err != nil {
-		return perfil.Expediente{}, err
-	}
-	ahora := s.ahora().Format(time.RFC3339)
-	datos, _ := json.Marshal(in.Datos)
-	area := siVacio(t.Area, "Mesa de entradas")
-	if _, err := tx.ExecContext(ctx, `INSERT INTO expedientes(numero,tramite_id,titular,dni,email,telefono,datos,estado,area_actual,creado)
-		VALUES(?,?,?,?,?,?,?,?,?,?)`, num, t.ID, in.Vecino.Nombre, in.Vecino.DNI, in.Vecino.Email, in.Vecino.Telefono, string(datos), "iniciado", area, ahora); err != nil {
-		return perfil.Expediente{}, err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO movimientos_expediente(numero,fecha,oficina,detalle) VALUES(?,?,?,?)`,
-		num, ahora, "Mesa de entradas digital", "Trámite iniciado por el vecino por canal digital"); err != nil {
-		return perfil.Expediente{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return perfil.Expediente{}, err
-	}
-	return s.ConsultarExpediente(ctx, num, in.Vecino.DNI)
-}
-
-// ConsultarExpediente exige que el DNI coincida con el del titular.
-func (s *Store) ConsultarExpediente(ctx context.Context, numero, dni string) (perfil.Expediente, error) {
-	var e perfil.Expediente
-	err := s.db.QueryRowContext(ctx, `SELECT e.numero, t.nombre, e.titular, e.estado, e.area_actual, e.creado
-		FROM expedientes e JOIN tramites t ON t.id=e.tramite_id WHERE e.numero=? AND e.dni=?`, numero, dni).
-		Scan(&e.Numero, &e.Tramite, &e.Titular, &e.Estado, &e.AreaActual, &e.Creado)
-	if errors.Is(err, sql.ErrNoRows) {
-		return e, perfil.ErrNoEncontrado
-	}
-	if err != nil {
-		return e, err
-	}
-	e.Movimientos, err = s.movimientos(ctx, `SELECT fecha,oficina,detalle FROM movimientos_expediente WHERE numero=? ORDER BY id`, numero)
-	return e, err
-}
-
-// CategoriasReclamo lista las categorías.
-func (s *Store) CategoriasReclamo(ctx context.Context) ([]perfil.Categoria, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,nombre,area FROM categorias_reclamo ORDER BY nombre`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []perfil.Categoria
-	for rows.Next() {
-		var c perfil.Categoria
-		if err := rows.Scan(&c.ID, &c.Nombre, &c.Area); err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
-}
-
-// CrearReclamo carga un reclamo y lo asigna al área de su categoría.
-func (s *Store) CrearReclamo(ctx context.Context, in perfil.NuevoReclamo) (perfil.Reclamo, error) {
-	var area string
-	if err := s.db.QueryRowContext(ctx, `SELECT area FROM categorias_reclamo WHERE id=?`, in.Categoria).Scan(&area); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return perfil.Reclamo{}, fmt.Errorf("la categoría %q no existe; usá listar_categorias_reclamo", in.Categoria)
-		}
-		return perfil.Reclamo{}, err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return perfil.Reclamo{}, err
-	}
-	defer tx.Rollback()
-	num, err := s.siguiente(ctx, tx, "REC")
-	if err != nil {
-		return perfil.Reclamo{}, err
-	}
-	ahora := s.ahora().Format(time.RFC3339)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO reclamos(numero,categoria_id,descripcion,direccion,lat,lon,estado,area,nombre,dni,email,telefono,creado)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, num, in.Categoria, in.Descripcion, in.Direccion, in.Lat, in.Lon, ReclamoRecibido, area,
-		in.Vecino.Nombre, in.Vecino.DNI, in.Vecino.Email, in.Vecino.Telefono, ahora); err != nil {
-		return perfil.Reclamo{}, err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO historial_reclamo(numero,fecha,oficina,detalle) VALUES(?,?,?,?)`,
-		num, ahora, area, "Reclamo recibido por canal digital"); err != nil {
-		return perfil.Reclamo{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return perfil.Reclamo{}, err
-	}
-	return s.ConsultarReclamo(ctx, num)
-}
-
-// ConsultarReclamo devuelve estado e historial (sin datos personales).
-func (s *Store) ConsultarReclamo(ctx context.Context, numero string) (perfil.Reclamo, error) {
-	var r perfil.Reclamo
-	var lat, lon sql.NullFloat64
-	err := s.db.QueryRowContext(ctx, `SELECT r.numero, c.nombre, r.descripcion, r.direccion, r.lat, r.lon, r.estado, r.area, r.creado
-		FROM reclamos r JOIN categorias_reclamo c ON c.id=r.categoria_id WHERE r.numero=?`, numero).
-		Scan(&r.Numero, &r.Categoria, &r.Descripcion, &r.Direccion, &lat, &lon, &r.Estado, &r.Area, &r.Creado)
-	if errors.Is(err, sql.ErrNoRows) {
-		return r, perfil.ErrNoEncontrado
-	}
-	if err != nil {
-		return r, err
-	}
-	r.Lat, r.Lon = lat.Float64, lon.Float64
-	r.Historial, err = s.movimientos(ctx, `SELECT fecha,oficina,detalle FROM historial_reclamo WHERE numero=? ORDER BY id`, numero)
-	return r, err
-}
-
-func (s *Store) movimientos(ctx context.Context, q, numero string) ([]perfil.Movimiento, error) {
-	rows, err := s.db.QueryContext(ctx, q, numero)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []perfil.Movimiento
-	for rows.Next() {
-		var m perfil.Movimiento
-		var of sql.NullString
-		if err := rows.Scan(&m.Fecha, &of, &m.Detalle); err != nil {
-			return nil, err
-		}
-		m.Oficina = of.String
-		out = append(out, m)
-	}
-	return out, rows.Err()
-}
-
-// ServiciosTurnos lista las agendas.
-func (s *Store) ServiciosTurnos(ctx context.Context) ([]perfil.ServicioTurno, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,nombre,area,direccion,duracion_min FROM servicios_turno ORDER BY nombre`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []perfil.ServicioTurno
-	for rows.Next() {
-		var v perfil.ServicioTurno
-		if err := rows.Scan(&v.ID, &v.Nombre, &v.Area, &v.Direccion, &v.DuracionMin); err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	return out, rows.Err()
-}
-
-type agenda struct {
-	perfil.ServicioTurno
-	dias           map[time.Weekday]bool
-	desdeH, hastaH time.Duration
-	capacidad      int
-}
-
-func (s *Store) agenda(ctx context.Context, id string) (agenda, error) {
-	var a agenda
-	var dias, hi, hf string
-	err := s.db.QueryRowContext(ctx, `SELECT id,nombre,area,direccion,duracion_min,dias,hora_inicio,hora_fin,capacidad
-		FROM servicios_turno WHERE id=?`, id).Scan(&a.ID, &a.Nombre, &a.Area, &a.Direccion, &a.DuracionMin, &dias, &hi, &hf, &a.capacidad)
-	if errors.Is(err, sql.ErrNoRows) {
-		return a, fmt.Errorf("el servicio %q no existe; usá listar_servicios_turnos", id)
-	}
-	if err != nil {
-		return a, err
-	}
-	var ds []int
-	_ = json.Unmarshal([]byte(dias), &ds)
-	a.dias = map[time.Weekday]bool{}
-	for _, d := range ds {
-		a.dias[time.Weekday(d%7)] = true
-	}
-	a.desdeH, err = hora(hi)
-	if err != nil {
-		return a, err
-	}
-	a.hastaH, err = hora(hf)
-	return a, err
-}
-
-func hora(s string) (time.Duration, error) {
-	t, err := time.Parse("15:04", s)
-	if err != nil {
-		return 0, fmt.Errorf("hora inválida %q", s)
-	}
-	return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute, nil
-}
-
-const formatoCupo = "2006-01-02T15:04"
-
-// TurnosDisponibles calcula los cupos libres a partir de la agenda y las reservas.
-func (s *Store) TurnosDisponibles(ctx context.Context, servicioID, desde, hasta string) ([]perfil.Cupo, error) {
-	a, err := s.agenda(ctx, servicioID)
-	if err != nil {
-		return nil, err
-	}
-	ahora := s.ahora()
-	d0 := time.Date(ahora.Year(), ahora.Month(), ahora.Day(), 0, 0, 0, 0, s.loc)
-	if desde != "" {
-		if d0, err = time.ParseInLocation("2006-01-02", desde, s.loc); err != nil {
-			return nil, errors.New("desde tiene que ser AAAA-MM-DD")
-		}
-	}
-	d1 := d0.AddDate(0, 0, 14)
-	if hasta != "" {
-		if d1, err = time.ParseInLocation("2006-01-02", hasta, s.loc); err != nil {
-			return nil, errors.New("hasta tiene que ser AAAA-MM-DD")
-		}
-		d1 = d1.AddDate(0, 0, 1)
-	}
-	if d1.Sub(d0) > 62*24*time.Hour {
-		return nil, errors.New("el rango puede ser de hasta dos meses")
-	}
-	ocupados, err := s.ocupados(ctx, servicioID, d0, d1)
-	if err != nil {
-		return nil, err
-	}
-	paso := time.Duration(a.DuracionMin) * time.Minute
-	var out []perfil.Cupo
-	for dia := d0; dia.Before(d1); dia = dia.AddDate(0, 0, 1) {
-		if !a.dias[dia.Weekday()] {
-			continue
-		}
-		for t := dia.Add(a.desdeH); t.Add(paso).Compare(dia.Add(a.hastaH)) <= 0; t = t.Add(paso) {
-			if !t.After(ahora) {
-				continue
-			}
-			k := t.Format(formatoCupo)
-			if libres := a.capacidad - ocupados[k]; libres > 0 {
-				out = append(out, perfil.Cupo{ServicioID: a.ID, Inicio: k, Libres: libres})
-			}
-		}
-	}
-	return out, nil
-}
-
-func (s *Store) ocupados(ctx context.Context, servicioID string, d0, d1 time.Time) (map[string]int, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT inicio, COUNT(*) FROM turnos WHERE servicio_id=? AND estado='reservado'
-		AND inicio >= ? AND inicio < ? GROUP BY inicio`, servicioID, d0.Format(formatoCupo), d1.Format(formatoCupo))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	m := map[string]int{}
-	for rows.Next() {
-		var k string
-		var n int
-		if err := rows.Scan(&k, &n); err != nil {
-			return nil, err
-		}
-		m[k] = n
-	}
-	return m, rows.Err()
-}
-
-// ReservarTurno valida el cupo y lo reserva (sin sobreventa: serializado).
-func (s *Store) ReservarTurno(ctx context.Context, in perfil.NuevaReserva) (perfil.Turno, error) {
-	a, err := s.agenda(ctx, in.ServicioID)
-	if err != nil {
-		return perfil.Turno{}, err
-	}
-	t, err := time.ParseInLocation(formatoCupo, in.Inicio, s.loc)
-	if err != nil {
-		return perfil.Turno{}, errors.New("inicio tiene que ser AAAA-MM-DDTHH:MM, como lo devuelve turnos_disponibles")
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	cupos, err := s.TurnosDisponibles(ctx, a.ID, t.Format("2006-01-02"), t.Format("2006-01-02"))
-	if err != nil {
-		return perfil.Turno{}, err
-	}
-	ok := false
-	for _, c := range cupos {
-		if c.Inicio == in.Inicio {
-			ok = true
-		}
-	}
-	if !ok {
-		return perfil.Turno{}, errors.New("ese horario no está disponible; pedí turnos_disponibles de nuevo")
-	}
-	var ya int
-	_ = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM turnos WHERE servicio_id=? AND dni=? AND estado='reservado' AND inicio >= ?`,
-		a.ID, in.Vecino.DNI, s.ahora().Format(formatoCupo)).Scan(&ya)
-	if ya > 0 {
-		return perfil.Turno{}, errors.New("ese DNI ya tiene un turno pendiente en este servicio; cancelalo antes de sacar otro")
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return perfil.Turno{}, err
-	}
-	defer tx.Rollback()
-	cod, err := s.siguiente(ctx, tx, "TUR")
-	if err != nil {
-		return perfil.Turno{}, err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO turnos(codigo,servicio_id,inicio,nombre,dni,email,telefono,estado,creado) VALUES(?,?,?,?,?,?,?,?,?)`,
-		cod, a.ID, in.Inicio, in.Vecino.Nombre, in.Vecino.DNI, in.Vecino.Email, in.Vecino.Telefono, "reservado", s.ahora().Format(time.RFC3339)); err != nil {
-		return perfil.Turno{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return perfil.Turno{}, err
-	}
-	return perfil.Turno{Codigo: cod, ServicioID: a.ID, Servicio: a.Nombre, Inicio: in.Inicio, Nombre: in.Vecino.Nombre, Estado: "reservado", Direccion: a.Direccion}, nil
-}
-
-// CancelarTurno cancela si el DNI coincide.
-func (s *Store) CancelarTurno(ctx context.Context, codigo, dni string) (perfil.Turno, error) {
-	var t perfil.Turno
-	err := s.db.QueryRowContext(ctx, `SELECT t.codigo, t.servicio_id, v.nombre, t.inicio, t.nombre, t.estado, v.direccion
-		FROM turnos t JOIN servicios_turno v ON v.id=t.servicio_id WHERE t.codigo=? AND t.dni=?`, codigo, dni).
-		Scan(&t.Codigo, &t.ServicioID, &t.Servicio, &t.Inicio, &t.Nombre, &t.Estado, &t.Direccion)
-	if errors.Is(err, sql.ErrNoRows) {
-		return t, perfil.ErrNoEncontrado
-	}
-	if err != nil {
-		return t, err
-	}
-	if t.Estado != "reservado" {
-		return t, fmt.Errorf("el turno ya está %s", t.Estado)
-	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE turnos SET estado='cancelado' WHERE codigo=?`, codigo); err != nil {
-		return t, err
-	}
-	t.Estado = "cancelado"
-	return t, nil
+	return nil
 }
 
 // ---- utilidades ----
 
-func nn(l []string) []string {
+func nn[T any](l []T) []T {
 	if l == nil {
-		return []string{}
-	}
-	return l
-}
-
-func nnc(l []perfil.Campo) []perfil.Campo {
-	if l == nil {
-		return []perfil.Campo{}
+		return []T{}
 	}
 	return l
 }
@@ -664,6 +512,11 @@ func siVacio(s, def string) string {
 	return s
 }
 
-var acentos = strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n")
-
-func sinAcentos(s string) string { return acentos.Replace(s) }
+// minutos pasa "HH:MM" a minutos desde la medianoche; -1 si es inválida.
+func minutos(h string) int {
+	t, err := time.Parse("15:04", h)
+	if err != nil {
+		return -1
+	}
+	return t.Hour()*60 + t.Minute()
+}

@@ -86,7 +86,8 @@ func TestRegresion_ReintentoDuplicaEscrituras(t *testing.T) {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			b, _ := io.ReadAll(r.Body)
 			r.Body = io.NopCloser(bytes.NewReader(b))
-			if bytes.Contains(b, []byte(`"crear_reclamo"`)) && cortado.CompareAndSwap(false, true) {
+			// Se corta la confirmación (la llamada con token), no la vista previa.
+			if bytes.Contains(b, []byte(`"crear_reclamo"`)) && bytes.Contains(b, []byte(`"token_confirmacion"`)) && cortado.CompareAndSwap(false, true) {
 				h.ServeHTTP(httptest.NewRecorder(), r) // el organismo lo procesa...
 				conn, _, _ := w.(http.Hijacker).Hijack()
 				conn.Close() // ...pero la respuesta se pierde
@@ -97,9 +98,14 @@ func TestRegresion_ReintentoDuplicaEscrituras(t *testing.T) {
 	}
 	s, url := plataformaConStore(t, cortarDespues)
 	cs := clienteRouter(t, router.Opciones{}, muni("lsm", url, "LSM"))
-	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "crear_reclamo", Arguments: map[string]any{
-		"organismo": "lsm", "categoria": "bache", "descripcion": "Pozo", "direccion": "San Martín 300",
-		"vecino": map[string]any{"nombre": "Ana", "dni": "30123456"}, "confirmado": true}})
+	args := map[string]any{"organismo": "lsm", "categoria": "bache", "descripcion": "Pozo", "direccion": "San Martín 300",
+		"vecino": map[string]any{"nombre": "Ana", "dni": "30123456"}}
+	vista, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "crear_reclamo", Arguments: args})
+	if err != nil {
+		t.Fatal(err)
+	}
+	args["token_confirmacion"] = tokenDe(t, vista)
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "crear_reclamo", Arguments: args})
 	if err != nil {
 		t.Fatal(err)
 	}
