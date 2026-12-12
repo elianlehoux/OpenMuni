@@ -483,12 +483,15 @@ func probarTurnos(s *suite, p *punto) {
 	var servicio string
 	var cupo perfil.Cupo
 	for _, x := range sv.Servicios {
+		if !paraPersonas(x) {
+			continue
+		}
 		var cu struct {
 			Cupos []perfil.Cupo `json:"cupos"`
 		}
 		p.leerOK(perfil.HTurnosDisponibles, map[string]any{"servicio_id": x.ID}, &cu)
-		if len(cu.Cupos) > 0 {
-			servicio, cupo = x.ID, cu.Cupos[0]
+		if l := cuposCancelables(x, cu.Cupos); len(l) > 0 {
+			servicio, cupo = x.ID, l[0]
 			break
 		}
 	}

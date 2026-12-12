@@ -81,13 +81,32 @@
         },
         {
           "nombre": "especie",
-          "etiqueta": "Especie (perro o gato)",
-          "obligatorio": true
+          "etiqueta": "Especie",
+          "obligatorio": true,
+          "tipo": "opcion",
+          "opciones": [
+            "perro",
+            "gato"
+          ]
         },
         {
           "nombre": "domicilio",
           "etiqueta": "Domicilio donde vive",
           "obligatorio": true
+        },
+        {
+          "nombre": "edad_anios",
+          "etiqueta": "Edad aproximada en años",
+          "obligatorio": false,
+          "tipo": "numero",
+          "min": 0,
+          "max": 30
+        },
+        {
+          "nombre": "telefono",
+          "etiqueta": "Teléfono del responsable",
+          "obligatorio": false,
+          "tipo": "telefono"
         }
       ],
       "palabras": [
@@ -96,7 +115,8 @@
         "animal",
         "mascota",
         "zoonosis"
-      ]
+      ],
+      "plazo_dias": 1
     },
     {
       "id": "castracion",
@@ -162,7 +182,8 @@
         "comercio",
         "habilitar",
         "abrir"
-      ]
+      ],
+      "plazo_dias": 15
     },
     {
       "id": "carnet-manipulador",
@@ -183,7 +204,8 @@
         "bromatologia",
         "carnet",
         "gastronomia"
-      ]
+      ],
+      "plazo_dias": 5
     },
     {
       "id": "libre-deuda",
@@ -232,6 +254,33 @@
           "nombre": "domicilio",
           "etiqueta": "Domicilio del árbol",
           "obligatorio": true
+        },
+        {
+          "nombre": "cantidad_arboles",
+          "etiqueta": "Cantidad de árboles",
+          "obligatorio": false,
+          "tipo": "numero",
+          "min": 1,
+          "max": 20
+        },
+        {
+          "nombre": "motivo",
+          "etiqueta": "Motivo",
+          "obligatorio": false,
+          "tipo": "opcion",
+          "opciones": [
+            "ramas sobre cables",
+            "riesgo de caída",
+            "tapa una luminaria",
+            "raíces que levantan la vereda",
+            "otro"
+          ]
+        },
+        {
+          "nombre": "email",
+          "etiqueta": "Email para avisarle la fecha",
+          "obligatorio": false,
+          "tipo": "email"
         }
       ],
       "palabras": [
@@ -240,7 +289,8 @@
         "rama",
         "arbolado",
         "extraccion"
-      ]
+      ],
+      "plazo_dias": 20
     },
     {
       "id": "conexion-agua",
@@ -262,7 +312,8 @@
         "red",
         "sanitaria",
         "cañeria"
-      ]
+      ],
+      "plazo_dias": 20
     },
     {
       "id": "pago-tasas",
@@ -380,7 +431,8 @@
         "edificacion",
         "casa",
         "regularizar"
-      ]
+      ],
+      "plazo_dias": 30
     },
     {
       "id": "residuos-voluminosos",
@@ -406,6 +458,27 @@
           "obligatorio": true
         },
         {
+          "nombre": "tipo_residuo",
+          "etiqueta": "Tipo de residuo",
+          "obligatorio": false,
+          "tipo": "opcion",
+          "opciones": [
+            "muebles",
+            "electrodomésticos",
+            "colchones",
+            "escombros",
+            "otro"
+          ]
+        },
+        {
+          "nombre": "cantidad_bultos",
+          "etiqueta": "Cantidad de bultos",
+          "obligatorio": false,
+          "tipo": "numero",
+          "min": 1,
+          "max": 10
+        },
+        {
           "nombre": "telefono",
           "etiqueta": "Teléfono de contacto",
           "obligatorio": false,
@@ -423,7 +496,8 @@
         "cacharro",
         "retiro",
         "recoleccion"
-      ]
+      ],
+      "plazo_dias": 7
     },
     {
       "id": "recoleccion-residuos",
@@ -518,32 +592,48 @@
     {
       "id": "bache",
       "nombre": "Bache o calle rota",
-      "area": "Obras públicas"
+      "area": "Obras públicas",
+      "plazo_dias_habiles": 15
     },
     {
       "id": "luminaria",
       "nombre": "Luz de calle apagada",
-      "area": "Alumbrado"
+      "area": "Alumbrado",
+      "plazo_dias_habiles": 5
     },
     {
       "id": "residuos",
       "nombre": "Residuos o basural",
-      "area": "Servicios públicos"
+      "area": "Servicios públicos",
+      "plazo_dias_habiles": 3
     },
     {
       "id": "arbol",
       "nombre": "Árbol caído o ramas",
-      "area": "Espacios verdes"
+      "area": "Espacios verdes",
+      "plazo_dias_habiles": 5
     },
     {
       "id": "agua",
       "nombre": "Pérdida de agua",
-      "area": "Obras sanitarias"
+      "area": "Obras sanitarias",
+      "plazo_dias_habiles": 2
     },
     {
       "id": "animal",
       "nombre": "Animal suelto o herido",
-      "area": "Zoonosis"
+      "area": "Zoonosis",
+      "plazo_dias_habiles": 2
+    },
+    {
+      "id": "luz-domiciliaria",
+      "nombre": "Corte de luz en mi casa",
+      "area": "Servicios públicos",
+      "deriva_a": {
+        "organismo": "Distribuidora eléctrica (ejemplo)",
+        "contacto": "(ejemplo) Guardia técnica 0800 000-0000, las 24 horas",
+        "motivo": "El suministro eléctrico domiciliario lo atiende la distribuidora, no el municipio."
+      }
     }
   ],
   "cuadrillas": [
@@ -594,7 +684,18 @@
       ],
       "hora_inicio": "07:30",
       "hora_fin": "12:30",
-      "capacidad": 2
+      "capacidad": 2,
+      "que_llevar": [
+        "DNI original y fotocopia",
+        "Certificado de grupo sanguíneo",
+        "Libre deuda de multas de tránsito",
+        "Licencia anterior (si es renovación)"
+      ],
+      "cancelar_hasta_horas": 24,
+      "accesibilidad": "Planta baja con rampa. Avisar si necesita ayuda con los exámenes.",
+      "para": [
+        "persona"
+      ]
     },
     {
       "id": "castraciones",
@@ -608,7 +709,19 @@
       ],
       "hora_inicio": "08:00",
       "hora_fin": "12:00",
-      "capacidad": 3
+      "capacidad": 3,
+      "que_llevar": [
+        "DNI del responsable",
+        "Mascota en ayunas de 12 horas (sin agua las últimas 6)",
+        "Perros con correa; gatos en transportadora",
+        "Una manta para el regreso"
+      ],
+      "cancelar_hasta_horas": 24,
+      "accesibilidad": "El quirófano móvil se ubica a nivel de la vereda.",
+      "para": [
+        "mascota"
+      ],
+      "castracion": true
     }
   ],
   "obras": [
@@ -632,6 +745,575 @@
       "fecha": "2027-04-23",
       "nombre": "Aniversario de la localidad (ejemplo)",
       "tipo": "asueto"
+    }
+  ],
+  "oficinas": [
+    {
+      "id": "palacio",
+      "nombre": "Palacio municipal - Mesa de entradas",
+      "area": "Mesa de entradas",
+      "direccion": "(ejemplo) Calle Principal 100",
+      "localidad": "Libertador San Martín",
+      "horario": "Lunes a viernes de 7 a 13",
+      "telefono": "(ejemplo) 0343 000-0000",
+      "accesibilidad": "Rampa de acceso y baño adaptado",
+      "tramites": [
+        "habilitacion-comercial",
+        "permiso-edificacion",
+        "cementerio-nicho",
+        "feria-emprendedores",
+        "conexion-agua"
+      ],
+      "palabras": [
+        "mesa de entradas",
+        "expediente",
+        "nota",
+        "municipalidad"
+      ],
+      "lat": -32.0712,
+      "lon": -60.4597
+    },
+    {
+      "id": "rentas",
+      "nombre": "Oficina de Rentas",
+      "area": "Rentas",
+      "direccion": "(ejemplo) Calle Principal 100, primer piso",
+      "localidad": "Libertador San Martín",
+      "horario": "Lunes a viernes de 7 a 12:30",
+      "telefono": "(ejemplo) 0343 000-0001",
+      "accesibilidad": "Ascensor",
+      "tramites": [
+        "libre-deuda",
+        "pago-tasas",
+        "libre-deuda-automotor"
+      ],
+      "palabras": [
+        "tasas",
+        "impuestos",
+        "deuda",
+        "pagar"
+      ]
+    },
+    {
+      "id": "transito",
+      "nombre": "Oficina de Tránsito",
+      "area": "Tránsito",
+      "direccion": "(ejemplo) Avenida de Acceso 250",
+      "localidad": "Libertador San Martín",
+      "horario": "Lunes a viernes de 7:30 a 12:30",
+      "telefono": "(ejemplo) 0343 000-0002",
+      "accesibilidad": "Planta baja con rampa",
+      "tramites": [
+        "licencia-conducir-original",
+        "licencia-conducir-renovacion",
+        "multas-transito"
+      ],
+      "palabras": [
+        "licencia",
+        "carnet de conducir",
+        "registro",
+        "multa"
+      ]
+    },
+    {
+      "id": "zoonosis",
+      "nombre": "Zoonosis",
+      "area": "Zoonosis",
+      "direccion": "(ejemplo) Calle del Parque 40",
+      "localidad": "Libertador San Martín",
+      "horario": "Lunes a viernes de 7 a 12",
+      "telefono": "(ejemplo) 0343 000-0003",
+      "tramites": [
+        "registro-mascota",
+        "castracion"
+      ],
+      "palabras": [
+        "perro",
+        "gato",
+        "mascota",
+        "vacuna",
+        "antirrábica",
+        "castración"
+      ]
+    },
+    {
+      "id": "bromatologia",
+      "nombre": "Bromatología",
+      "area": "Bromatología",
+      "direccion": "(ejemplo) Calle Principal 100, planta baja",
+      "localidad": "Libertador San Martín",
+      "horario": "Lunes a viernes de 7 a 13",
+      "telefono": "(ejemplo) 0343 000-0004",
+      "tramites": [
+        "carnet-manipulador"
+      ],
+      "palabras": [
+        "alimentos",
+        "manipulador",
+        "comercio de comidas"
+      ]
+    },
+    {
+      "id": "servicios",
+      "nombre": "Servicios Públicos y Espacios Verdes",
+      "area": "Servicios públicos",
+      "direccion": "(ejemplo) Corralón municipal, Ruta de Acceso km 1",
+      "localidad": "Libertador San Martín",
+      "horario": "Lunes a viernes de 6 a 12",
+      "telefono": "(ejemplo) 0343 000-0005",
+      "tramites": [
+        "poda",
+        "residuos-voluminosos",
+        "recoleccion-residuos"
+      ],
+      "palabras": [
+        "basura",
+        "residuos",
+        "poda",
+        "árbol",
+        "recolección"
+      ]
+    },
+    {
+      "id": "delegacion-puiggari",
+      "nombre": "Delegación Puiggari",
+      "area": "Mesa de entradas",
+      "direccion": "(ejemplo) Calle de la Estación 15",
+      "localidad": "Puiggari",
+      "horario": "Martes y jueves de 8 a 12",
+      "telefono": "(ejemplo) 0343 000-0006",
+      "accesibilidad": "Planta baja",
+      "tramites": [
+        "pago-tasas",
+        "registro-mascota",
+        "residuos-voluminosos"
+      ],
+      "palabras": [
+        "puiggari",
+        "delegación"
+      ]
+    }
+  ],
+  "telefonos_utiles": [
+    {
+      "id": "emergencias",
+      "servicio": "Emergencias médicas",
+      "telefono": "107",
+      "detalle": "Ambulancias, las 24 horas",
+      "emergencia": true
+    },
+    {
+      "id": "policia",
+      "servicio": "Policía",
+      "telefono": "911",
+      "detalle": "Las 24 horas",
+      "emergencia": true
+    },
+    {
+      "id": "bomberos",
+      "servicio": "Bomberos voluntarios",
+      "telefono": "100",
+      "detalle": "Incendios y rescates, las 24 horas",
+      "emergencia": true
+    },
+    {
+      "id": "defensa-civil",
+      "servicio": "Defensa Civil",
+      "telefono": "103",
+      "detalle": "Temporales, árboles caídos con riesgo, inundaciones",
+      "emergencia": true
+    },
+    {
+      "id": "guardia-alumbrado",
+      "servicio": "Guardia de alumbrado público",
+      "telefono": "(ejemplo) 0343 000-0010",
+      "detalle": "Lunes a domingo de 18 a 24",
+      "emergencia": false,
+      "area": "Alumbrado"
+    },
+    {
+      "id": "guardia-agua",
+      "servicio": "Guardia de Obras sanitarias",
+      "telefono": "(ejemplo) 0343 000-0011",
+      "detalle": "Pérdidas grandes de agua, las 24 horas",
+      "emergencia": false,
+      "area": "Obras sanitarias"
+    },
+    {
+      "id": "guardia-zoonosis",
+      "servicio": "Guardia de Zoonosis",
+      "telefono": "(ejemplo) 0343 000-0012",
+      "detalle": "Mordeduras y animales heridos en la vía pública",
+      "emergencia": false,
+      "area": "Zoonosis"
+    },
+    {
+      "id": "atencion-vecino",
+      "servicio": "Atención al vecino",
+      "telefono": "(ejemplo) 0343 000-0000",
+      "detalle": "Lunes a viernes de 7 a 13",
+      "emergencia": false,
+      "area": "Mesa de entradas"
+    }
+  ],
+  "farmacias": [
+    {
+      "id": "del-centro",
+      "nombre": "Farmacia del Centro (ejemplo)",
+      "direccion": "(ejemplo) Calle Principal 210",
+      "localidad": "Libertador San Martín",
+      "telefono": "(ejemplo) 0343 000-0101",
+      "turnos": [
+        {
+          "fecha": "2026-12-10",
+          "desde": "08:00",
+          "hasta": "08:00"
+        },
+        {
+          "fecha": "2026-12-14",
+          "desde": "08:00",
+          "hasta": "08:00"
+        },
+        {
+          "fecha": "2026-12-18",
+          "desde": "08:00",
+          "hasta": "08:00"
+        },
+        {
+          "fecha": "2026-12-22",
+          "desde": "08:00",
+          "hasta": "08:00"
+        }
+      ]
+    },
+    {
+      "id": "san-martin",
+      "nombre": "Farmacia San Martín (ejemplo)",
+      "direccion": "(ejemplo) Avenida de Acceso 80",
+      "localidad": "Libertador San Martín",
+      "telefono": "(ejemplo) 0343 000-0102",
+      "turnos": [
+        {
+          "fecha": "2026-12-11",
+          "desde": "08:00",
+          "hasta": "08:00"
+        },
+        {
+          "fecha": "2026-12-15",
+          "desde": "08:00",
+          "hasta": "08:00"
+        },
+        {
+          "fecha": "2026-12-19",
+          "desde": "08:00",
+          "hasta": "08:00"
+        },
+        {
+          "fecha": "2026-12-23",
+          "desde": "08:00",
+          "hasta": "08:00"
+        }
+      ]
+    },
+    {
+      "id": "universitaria",
+      "nombre": "Farmacia Universitaria (ejemplo)",
+      "direccion": "(ejemplo) Calle del Parque 15",
+      "localidad": "Libertador San Martín",
+      "telefono": "(ejemplo) 0343 000-0103",
+      "turnos": [
+        {
+          "fecha": "2026-12-12",
+          "desde": "08:00",
+          "hasta": "08:00"
+        },
+        {
+          "fecha": "2026-12-16",
+          "desde": "08:00",
+          "hasta": "08:00"
+        },
+        {
+          "fecha": "2026-12-20",
+          "desde": "08:00",
+          "hasta": "08:00"
+        }
+      ]
+    },
+    {
+      "id": "puiggari",
+      "nombre": "Farmacia Puiggari (ejemplo)",
+      "direccion": "(ejemplo) Calle de la Estación 30",
+      "localidad": "Puiggari",
+      "telefono": "(ejemplo) 0343 000-0104",
+      "turnos": [
+        {
+          "fecha": "2026-12-13",
+          "desde": "08:00",
+          "hasta": "08:00"
+        },
+        {
+          "fecha": "2026-12-17",
+          "desde": "08:00",
+          "hasta": "08:00"
+        },
+        {
+          "fecha": "2026-12-21",
+          "desde": "08:00",
+          "hasta": "08:00"
+        }
+      ]
+    }
+  ],
+  "zonas_recoleccion": [
+    {
+      "id": "centro",
+      "nombre": "Centro",
+      "localidad": "Libertador San Martín",
+      "barrios": [
+        "Centro",
+        "Barrio Universitario"
+      ],
+      "calles": [
+        {
+          "calle": "Calle Principal",
+          "desde": 1,
+          "hasta": 800
+        },
+        {
+          "calle": "Calle del Parque",
+          "desde": 1,
+          "hasta": 500
+        }
+      ],
+      "horarios": [
+        {
+          "tipo": "húmedos",
+          "dias": [
+            "lunes",
+            "miércoles",
+            "viernes"
+          ],
+          "desde": "20:00",
+          "hasta": "23:00",
+          "en_feriado": "dia_siguiente"
+        },
+        {
+          "tipo": "secos y reciclables",
+          "dias": [
+            "martes"
+          ],
+          "desde": "08:00",
+          "hasta": "12:00",
+          "en_feriado": "no_pasa"
+        }
+      ]
+    },
+    {
+      "id": "norte",
+      "nombre": "Zona Norte",
+      "localidad": "Libertador San Martín",
+      "barrios": [
+        "Barrio Norte",
+        "Villa Aurora"
+      ],
+      "calles": [
+        {
+          "calle": "Avenida de Acceso",
+          "desde": 1,
+          "hasta": 600
+        }
+      ],
+      "horarios": [
+        {
+          "tipo": "húmedos",
+          "dias": [
+            "martes",
+            "jueves",
+            "sábado"
+          ],
+          "desde": "20:00",
+          "hasta": "23:00",
+          "en_feriado": "no_pasa"
+        },
+        {
+          "tipo": "secos y reciclables",
+          "dias": [
+            "miércoles"
+          ],
+          "desde": "08:00",
+          "hasta": "12:00",
+          "en_feriado": "pasa"
+        }
+      ]
+    },
+    {
+      "id": "sur",
+      "nombre": "Zona Sur",
+      "localidad": "Libertador San Martín",
+      "barrios": [
+        "Barrio Sur",
+        "Los Paraísos"
+      ],
+      "calles": [
+        {
+          "calle": "Avenida de Acceso",
+          "desde": 601,
+          "hasta": 1500
+        }
+      ],
+      "horarios": [
+        {
+          "tipo": "húmedos",
+          "dias": [
+            "lunes",
+            "miércoles",
+            "viernes"
+          ],
+          "desde": "06:00",
+          "hasta": "10:00",
+          "en_feriado": "pasa"
+        },
+        {
+          "tipo": "verdes (ramas y pasto)",
+          "dias": [
+            "jueves"
+          ],
+          "desde": "07:00",
+          "hasta": "12:00",
+          "en_feriado": "dia_siguiente"
+        }
+      ]
+    },
+    {
+      "id": "puiggari",
+      "nombre": "Puiggari",
+      "localidad": "Puiggari",
+      "barrios": [
+        "Puiggari",
+        "Barrio Estación"
+      ],
+      "calles": [
+        {
+          "calle": "Calle de la Estación",
+          "desde": 1,
+          "hasta": 400
+        }
+      ],
+      "horarios": [
+        {
+          "tipo": "húmedos",
+          "dias": [
+            "martes",
+            "jueves"
+          ],
+          "desde": "07:00",
+          "hasta": "11:00",
+          "en_feriado": "dia_siguiente"
+        },
+        {
+          "tipo": "secos y reciclables",
+          "dias": [
+            "viernes"
+          ],
+          "desde": "07:00",
+          "hasta": "11:00",
+          "en_feriado": "no_pasa"
+        }
+      ]
+    }
+  ],
+  "avisos": [
+    {
+      "id": "aviso-recoleccion-fiestas",
+      "tipo": "recoleccion",
+      "titulo": "Recolección en Navidad y Año Nuevo",
+      "detalle": "El 24 y el 25 de diciembre y el 31 de diciembre y el 1 de enero cambian los horarios de recolección. Consulte su zona con que_dia_pasa_la_basura.",
+      "desde": "2026-12-01T00:00",
+      "hasta": "2027-01-02T23:59",
+      "fuente": "Servicios públicos"
+    },
+    {
+      "id": "aviso-obra-acceso",
+      "tipo": "obra",
+      "titulo": "Repavimentación de la Avenida de Acceso",
+      "detalle": "Media calzada cortada entre las alturas 400 y 700, de 7 a 17. Hay desvío señalizado.",
+      "zona": "Zona Norte",
+      "desde": "2026-12-01T00:00",
+      "hasta": "2027-01-31T23:59",
+      "fuente": "Obras públicas"
+    },
+    {
+      "id": "aviso-castracion-puiggari",
+      "tipo": "evento",
+      "titulo": "Jornada de castración gratuita en Puiggari",
+      "detalle": "El quirófano móvil atiende con turno previo. Los turnos se sacan con reservar_turno en el servicio Castraciones.",
+      "zona": "Puiggari",
+      "desde": "2026-12-01T00:00",
+      "hasta": "2026-12-31T23:59",
+      "fuente": "Zoonosis"
+    }
+  ],
+  "mascotas_perdidas": [
+    {
+      "numero": "PER-SEM1-0001",
+      "tipo": "perdida",
+      "especie": "perro",
+      "nombre": "Lola",
+      "raza": "mestiza",
+      "color": "negro con pecho blanco",
+      "senas": "Collar rojo, mediana, muy mansa",
+      "zona": "Barrio Norte",
+      "fecha": "2026-12-09",
+      "contacto": {
+        "nombre": "Vecina de ejemplo",
+        "telefono": "3430000001"
+      },
+      "mostrar_contacto": true
+    },
+    {
+      "numero": "PER-SEM1-0002",
+      "tipo": "perdida",
+      "especie": "gato",
+      "nombre": "Michi",
+      "color": "atigrado gris",
+      "senas": "Castrado, oreja izquierda con un corte",
+      "zona": "Centro",
+      "fecha": "2026-12-07",
+      "contacto": {
+        "nombre": "Vecino de ejemplo",
+        "telefono": "3430000002"
+      },
+      "mostrar_contacto": false
+    },
+    {
+      "numero": "PER-SEM1-0003",
+      "tipo": "encontrada",
+      "especie": "perro",
+      "color": "marrón claro",
+      "senas": "Cachorro, sin collar",
+      "zona": "Puiggari, cerca de la estación",
+      "fecha": "2026-12-11",
+      "contacto": {
+        "nombre": "Vecino de ejemplo",
+        "telefono": "3430000003"
+      },
+      "mostrar_contacto": true
+    },
+    {
+      "numero": "PER-SEM1-0004",
+      "tipo": "perdida",
+      "especie": "perro",
+      "nombre": "Toto",
+      "raza": "caniche",
+      "color": "blanco",
+      "senas": "Pequeño, chapita con nombre",
+      "zona": "Los Paraísos",
+      "fecha": "2026-12-05",
+      "contacto": {
+        "nombre": "Vecina de ejemplo",
+        "email": "vecina@example.com"
+      },
+      "mostrar_contacto": false
     }
   ]
 }

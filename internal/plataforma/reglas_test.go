@@ -172,7 +172,7 @@ func TestTurnos_RangoYCancelacion(t *testing.T) {
 	if _, err := s.TurnosDisponibles(ctxb, "no-existe", "", ""); http_(err) != 404 {
 		t.Fatalf("servicio inexistente: %v", err)
 	}
-	tu, err := s.ReservarTurno(ctxb, perfil.NuevaReserva{ServicioID: "castraciones", Inicio: "2026-12-15T08:00", Vecino: vecina})
+	tu, err := s.ReservarTurno(ctxb, perfil.NuevaReserva{ServicioID: "castraciones", Inicio: "2026-12-15T08:00", Vecino: vecina, Para: toby})
 	if err != nil || tu.ClaveSeguimiento == "" {
 		t.Fatal(err, tu)
 	}
@@ -187,7 +187,7 @@ func TestTurnos_RangoYCancelacion(t *testing.T) {
 		t.Fatalf("cancelar dos veces: %v", err)
 	}
 	// El cupo y el límite por DNI se liberan.
-	if _, err := s.ReservarTurno(ctxb, perfil.NuevaReserva{ServicioID: "castraciones", Inicio: "2026-12-15T08:00", Vecino: vecina}); err != nil {
+	if _, err := s.ReservarTurno(ctxb, perfil.NuevaReserva{ServicioID: "castraciones", Inicio: "2026-12-15T08:00", Vecino: vecina, Para: toby}); err != nil {
 		t.Fatalf("no se liberó el cupo: %v", err)
 	}
 }

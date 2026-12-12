@@ -32,6 +32,9 @@ func nuevaPrueba(t *testing.T) *Store {
 
 var vecina = perfil.Vecino{Nombre: "Ana Pérez", DNI: "30123456", Email: "ana@example.com"}
 
+// toby: los turnos de castración son para una mascota.
+var toby = &perfil.Destinatario{Tipo: perfil.ParaMascota, Nombre: "Toby", Especie: "perro"}
+
 func TestBuscarTramitesSinAcentosYPlurales(t *testing.T) {
 	s := nuevaPrueba(t)
 	ctx := context.Background()
@@ -110,7 +113,7 @@ func TestTurnosSinSobreventa(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			v := perfil.Vecino{Nombre: "Vecino", DNI: "3000000" + string(rune('0'+i))}
-			if _, err := s.ReservarTurno(ctx, perfil.NuevaReserva{ServicioID: "castraciones", Inicio: "2026-12-15T08:00", Vecino: v}); err == nil {
+			if _, err := s.ReservarTurno(ctx, perfil.NuevaReserva{ServicioID: "castraciones", Inicio: "2026-12-15T08:00", Vecino: v, Para: toby}); err == nil {
 				mu.Lock()
 				ok++
 				mu.Unlock()
@@ -121,11 +124,11 @@ func TestTurnosSinSobreventa(t *testing.T) {
 	if ok != 3 {
 		t.Fatalf("se reservaron %d turnos en un cupo de 3", ok)
 	}
-	tu, err := s.ReservarTurno(ctx, perfil.NuevaReserva{ServicioID: "castraciones", Inicio: "2026-12-15T09:00", Vecino: vecina})
+	tu, err := s.ReservarTurno(ctx, perfil.NuevaReserva{ServicioID: "castraciones", Inicio: "2026-12-15T09:00", Vecino: vecina, Para: toby})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ReservarTurno(ctx, perfil.NuevaReserva{ServicioID: "castraciones", Inicio: "2026-12-17T09:00", Vecino: vecina}); err == nil {
+	if _, err := s.ReservarTurno(ctx, perfil.NuevaReserva{ServicioID: "castraciones", Inicio: "2026-12-17T09:00", Vecino: vecina, Para: toby}); err == nil {
 		t.Fatal("el mismo DNI no debería tener dos turnos pendientes")
 	}
 	if _, err := s.CancelarTurno(ctx, tu.Codigo, "99999999"); !errors.Is(err, perfil.ErrNoEncontrado) {

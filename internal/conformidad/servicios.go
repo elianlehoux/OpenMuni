@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"openmuni/internal/perfil"
 )
@@ -200,28 +201,40 @@ func probarTurnosAvanzados(s *suite, p *punto) {
 	p.errorEsperado("reprogramar_turno con una clave inventada",
 		p.llamar(perfil.HReprogramarTurno, map[string]any{"codigo": numeroInexiste, "clave_seguimiento": claveInventada, "nuevo_inicio": "2030-01-01T09:00"}, nil))
 
-	// Un servicio para personas con al menos dos cupos a la mañana.
+	// Un servicio para personas con al menos dos cupos a la mañana que
+	// todavía se puedan cambiar.
 	var servicio string
 	var cupos []perfil.Cupo
 	for _, x := range sv.Servicios {
-		if len(x.Para) > 0 && !slices.Contains(x.Para, perfil.ParaPersona) {
+		if !paraPersonas(x) {
 			continue
 		}
 		var b struct {
 			Cupos    []perfil.Cupo `json:"cupos"`
 			QueHacer string        `json:"que_hacer"`
 		}
-		p.leerOK(perfil.HBuscarTurnos, map[string]any{"servicio_id": x.ID, "franja": "manana", "limite": 3}, &b)
-		if len(b.Cupos) > 3 {
-			p.Errorf("buscar_turnos con limite 3 devolvió %d cupos", len(b.Cupos))
+		pref := map[string]any{"servicio_id": x.ID, "franja": "manana", "limite": 10}
+		p.leerOK(perfil.HBuscarTurnos, pref, &b)
+		libres := cuposCancelables(x, b.Cupos)
+		if len(libres) < 2 && len(b.Cupos) > 0 && x.CancelarHastaHoras > 0 {
+			// Se busca desde un día que ya queda fuera del plazo de cambio:
+			// todo lo que venga se puede reprogramar y cancelar.
+			if t, err := time.Parse(time.DateOnly, b.Cupos[0].Inicio[:min(len(b.Cupos[0].Inicio), 10)]); err == nil {
+				pref["desde"] = t.AddDate(0, 0, x.CancelarHastaHoras/24+2).Format(time.DateOnly)
+				p.leerOK(perfil.HBuscarTurnos, pref, &b)
+				libres = b.Cupos
+			}
+		}
+		if len(b.Cupos) > 10 {
+			p.Errorf("buscar_turnos con limite 10 devolvió %d cupos", len(b.Cupos))
 		}
 		for _, c := range b.Cupos {
 			if c.Texto == "" || len(c.Inicio) < 16 || c.Inicio[11:13] >= "12" {
 				p.Errorf("buscar_turnos (mañana): cupo fuera de franja o sin texto: %+v", c)
 			}
 		}
-		if len(b.Cupos) >= 2 {
-			servicio, cupos = x.ID, b.Cupos
+		if len(libres) >= 2 {
+			servicio, cupos = x.ID, libres
 			break
 		}
 	}
@@ -362,3 +375,33 @@ func probarMascotas(s *suite, p *punto) {
 	}
 	p.Notaf("reportes de prueba publicados; el contacto respeta el consentimiento")
 }
+
+// paraPersonas: el servicio atiende personas (los de mascotas o vehículos
+// piden datos que la prueba no tiene).
+func paraPersonas(x perfil.ServicioTurno) bool {
+	return len(x.Para) == 0 || slices.Contains(x.Para, perfil.ParaPersona)
+}
+
+// cuposCancelables deja los cupos que empiezan después del plazo de
+// cancelación, contado desde el primero (que nunca es anterior a ahora):
+// así la prueba puede cancelar o reprogramar lo que reserva sin conocer el
+// reloj del organismo.
+func cuposCancelables(x perfil.ServicioTurno, cupos []perfil.Cupo) []perfil.Cupo {
+	if len(cupos) == 0 || x.CancelarHastaHoras <= 0 {
+		return cupos
+	}
+	primero, err := time.Parse(formatoCupo, cupos[0].Inicio[:min(len(cupos[0].Inicio), len(formatoCupo))])
+	if err != nil {
+		return cupos
+	}
+	limite := primero.Add(time.Duration(x.CancelarHastaHoras+1) * time.Hour)
+	var out []perfil.Cupo
+	for _, c := range cupos {
+		if t, err := time.Parse(formatoCupo, c.Inicio[:min(len(c.Inicio), len(formatoCupo))]); err == nil && !t.Before(limite) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+const formatoCupo = "2006-01-02T15:04"

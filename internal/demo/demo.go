@@ -301,7 +301,7 @@ func Guion(ctx context.Context, cs *mcp.ClientSession, w io.Writer) error {
 	}
 	cat := cats.Categorias[0].ID
 	for _, c := range cats.Categorias {
-		if t := strings.ToLower(c.ID + " " + c.Nombre); strings.Contains(t, "lumin") || strings.Contains(t, "luz") {
+		if t := strings.ToLower(c.ID + " " + c.Nombre); c.DerivaA == nil && (strings.Contains(t, "lumin") || strings.Contains(t, "luz")) {
 			cat = c.ID
 			break
 		}
