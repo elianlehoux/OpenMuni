@@ -1,0 +1,18 @@
+# Registro del router para deploy/docker-compose.yml: los organismos se
+# alcanzan por el nombre del servicio dentro de la red de Compose.
+# Todos los datos son de ejemplo.
+organismos:
+  - id: libertador-san-martin
+    nombre: Municipalidad de Libertador San Martín (ejemplo)
+    nivel: municipal
+    provincia: Entre Ríos
+    localidades: [Libertador San Martín, Puiggari]
+    mcp: http://plataforma:8080/mcp
+    conector: plataforma
+  - id: villa-ejemplo
+    nombre: Municipalidad de Villa Ejemplo (sistema existente, simulado)
+    nivel: municipal
+    provincia: Entre Ríos
+    localidades: [Villa Ejemplo]
+    mcp: http://adaptador:8084/mcp
+    conector: adaptador

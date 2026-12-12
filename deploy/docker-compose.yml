@@ -1,0 +1,81 @@
+# Demo de OpenMuni en contenedores: una plataforma municipal, el sistema legado
+# simulado de Villa Ejemplo con su adaptador, y el router que los reúne.
+#
+#   docker compose -f deploy/docker-compose.yml up --build
+#
+# El router queda en http://127.0.0.1:8090/mcp. Solo se publica en 127.0.0.1:
+# para exponerlo hay que ponerle delante un proxy con TLS (docs/despliegue.md).
+# Las claves se toman del entorno o de un archivo .env junto a este; sin
+# ellas la API de gestión queda cerrada y los tokens de confirmación no
+# sobreviven a un reinicio. Datos de ejemplo.
+
+x-imagen: &imagen
+  image: openmuni:local
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  restart: unless-stopped
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  # Raíz de solo lectura: se escribe únicamente en /datos (volumen) y en /tmp
+  # (archivos temporales de SQLite).
+  tmpfs: ["/tmp"]
+
+services:
+  plataforma:
+    <<: *imagen
+    command: ["-semilla", "/openmuni/semillas/libertador-san-martin.json"]
+    environment:
+      OPENMUNI_DB: /datos/libertador-san-martin.db
+      OPENMUNI_ADDR: ":8080"
+      OPENMUNI_URL_PUBLICA: ${OPENMUNI_URL_PUBLICA:-http://127.0.0.1:8081}
+      OPENMUNI_DETRAS_DE_PROXY: ${OPENMUNI_DETRAS_DE_PROXY:-false}
+      OPENMUNI_CONTACTO: ${OPENMUNI_CONTACTO:-}
+      OPENMUNI_CLAVE_GESTION: ${OPENMUNI_CLAVE_GESTION:-}
+      OPENMUNI_CLAVE_CONFIRMACION: ${OPENMUNI_CLAVE_CONFIRMACION:-}
+      OPENMUNI_CLAVE_CERTIFICADOS: ${OPENMUNI_CLAVE_CERTIFICADOS:-}
+      OPENMUNI_OPEN311_CLAVES: ${OPENMUNI_OPEN311_CLAVES:-}
+      OPENMUNI_CLAVE_METRICAS: ${OPENMUNI_CLAVE_METRICAS:-}
+    volumes:
+      - datos-plataforma:/datos
+    ports:
+      - "127.0.0.1:8081:8080"
+
+  legado:
+    <<: *imagen
+    entrypoint: ["/usr/local/bin/sistema-legado"]
+    command: ["-addr", ":8085", "-db", "/datos/legado.db"]
+    volumes:
+      - datos-legado:/datos
+
+  adaptador:
+    <<: *imagen
+    entrypoint: ["/usr/local/bin/openmuni-adaptador"]
+    command: []
+    depends_on: [legado]
+    environment:
+      OPENMUNI_CONECTOR: /openmuni/conectores/villa-ejemplo.yaml
+      OPENMUNI_ADDR: ":8084"
+      OPENMUNI_CLAVE_METRICAS: ${OPENMUNI_CLAVE_METRICAS:-}
+      VILLA_EJEMPLO_API: http://legado:8085
+      # El conector abre la base con mode=ro: el adaptador nunca escribe en ella.
+      VILLA_EJEMPLO_DB: /datos/legado.db
+    volumes:
+      - datos-legado:/datos
+
+  router:
+    <<: *imagen
+    entrypoint: ["/usr/local/bin/openmuni-router"]
+    command: []
+    depends_on: [plataforma, adaptador]
+    environment:
+      OPENMUNI_REGISTRO: /openmuni/config/registro.docker.yaml
+      OPENMUNI_ADDR: ":8090"
+      OPENMUNI_CLAVE_METRICAS: ${OPENMUNI_CLAVE_METRICAS:-}
+    ports:
+      - "127.0.0.1:8090:8090"
+
+volumes:
+  datos-plataforma:
+  datos-legado:

@@ -18,6 +18,10 @@
 // OPENMUNI_URL_PUBLICA, -db es OPENMUNI_DB, etc. (la línea de comandos gana).
 // Los registros salen en JSON por la salida de errores, con el id de pedido
 // y los DNI, emails y teléfonos enmascarados.
+//
+// Respaldo en caliente (VACUUM INTO, sin parar la plataforma):
+//
+//	openmuni-plataforma respaldo -db /datos/openmuni.db -destino /datos/respaldo-2026-12-12.db
 package main
 
 import (
@@ -39,6 +43,9 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "respaldo" {
+		os.Exit(comandoRespaldo(os.Args[2:]))
+	}
 	semilla := flag.String("semilla", "semillas/libertador-san-martin.json", "archivo JSON con el contenido inicial del organismo")
 	base := flag.String("db", "openmuni.db", "archivo SQLite (':memory:' para no guardar nada)")
 	dir := flag.String("addr", ":8080", "dirección donde escuchar")
@@ -140,4 +147,32 @@ func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica, contacto str
 		return err
 	}
 	return nil
+}
+
+// comandoRespaldo copia la base con VACUUM INTO y verifica la copia.
+func comandoRespaldo(args []string) int {
+	fs := flag.NewFlagSet("respaldo", flag.ContinueOnError)
+	base := fs.String("db", "openmuni.db", "archivo SQLite de la plataforma")
+	destino := fs.String("destino", "", "archivo nuevo donde dejar la copia (no puede existir)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	// -db se puede tomar de OPENMUNI_DB, como al servir; -destino no.
+	if err := entorno.Aplicar(fs, func(k string) (string, bool) {
+		if k != entorno.Variable("db") {
+			return "", false
+		}
+		return os.LookupEnv(k)
+	}); err != nil {
+		slog.Error("configuración inválida", "error", err)
+		return 2
+	}
+	ctx, cancelar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancelar()
+	if err := plataforma.Respaldar(ctx, *base, *destino); err != nil {
+		slog.Error("respaldo fallido", "error", err)
+		return 1
+	}
+	slog.Info("respaldo listo y verificado", "origen", *base, "destino", *destino)
+	return 0
 }
