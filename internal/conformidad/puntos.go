@@ -29,6 +29,10 @@ var puntos = []definicion{
 	{"reclamos_vista_previa", "crear_reclamo valida todo en la vista previa (categoría incluida) y devuelve token_confirmacion", "reclamos", probarReclamoVistaPrevia},
 	{"reclamos_escritura", "crear_reclamo con token, idempotencia, clave_seguimiento y vista pública sin dirección", "reclamos", probarReclamoEscritura},
 	{"turnos", "turnos en dos pasos; solo el titular cancela", "turnos", probarTurnos},
+	{"rentas", "consultar_deuda sin titular solo da la vista pública; boleta y plan piden DNI o CUIT", "rentas", probarRentas},
+	{"libre_deuda", "verificar_certificado es público y sin datos personales; emitir pide titular", "libre_deuda", probarLibreDeuda},
+	{"faltas", "consultar_multas sin titular solo da la vista pública; boleta y descargo validan al titular", "faltas", probarFaltas},
+	{"habilitaciones", "rubros, verificación pública sin datos del titular e iniciar_habilitacion en dos pasos", "habilitaciones", probarHabilitaciones},
 }
 
 // grupos de herramientas del perfil, en el orden de perfil.Capacidades.Lista.
@@ -41,9 +45,15 @@ var grupos = []struct {
 	{"expedientes", []string{perfil.HConsultarExpediente}},
 	{"reclamos", []string{perfil.HCategorias, perfil.HCrearReclamo, perfil.HConsultarReclamo}},
 	{"turnos", []string{perfil.HServicios, perfil.HTurnosDisponibles, perfil.HReservarTurno, perfil.HCancelarTurno}},
+	// Módulos opcionales (capacidades versionadas del descriptor).
+	{"rentas", []string{perfil.HConsultarDeuda, perfil.HGenerarBoleta, perfil.HSimularPlan}},
+	{"libre_deuda", []string{perfil.HEmitirLibreDeuda, perfil.HVerificarCertificado}},
+	{"faltas", []string{perfil.HConsultarMultas, perfil.HGenerarBoletaMult, perfil.HPresentarDescargo}},
+	{"habilitaciones", []string{perfil.HRequisitosHabilitacion, perfil.HConsultarHabilitacion, perfil.HVerificarComercio, perfil.HIniciarHabilitacion}},
 }
 
-var escrituras = []string{perfil.HIniciarTramite, perfil.HCrearReclamo, perfil.HReservarTurno, perfil.HCancelarTurno}
+var escrituras = []string{perfil.HIniciarTramite, perfil.HCrearReclamo, perfil.HReservarTurno, perfil.HCancelarTurno,
+	perfil.HGenerarBoleta, perfil.HEmitirLibreDeuda, perfil.HGenerarBoletaMult, perfil.HPresentarDescargo, perfil.HIniciarHabilitacion}
 
 // ---- herramientas ----
 
