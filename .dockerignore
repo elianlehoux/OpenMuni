@@ -1,0 +1,11 @@
+# Lo que no entra al contexto de «docker build» (ver deploy/Dockerfile).
+.git
+bin
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+.env
+docs
+ejemplos
+scripts

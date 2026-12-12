@@ -20,6 +20,18 @@
 //	OPENMUNI_CLAVE_CERTIFICADOS  clave HMAC de los códigos de verificación de los
 //	                             certificados de libre deuda, de al menos 32 caracteres
 //	                             (vacía: una al azar, guardada en la base)
+//	OPENMUNI_OPEN311_CLAVES      integraciones Open311 autorizadas a cargar reclamos:
+//	                             "nombre:clave,nombre2:clave2" (claves de 24+ caracteres)
+//	OPENMUNI_CLAVE_METRICAS      protege /metricas con "Authorization: Bearer ..." (opcional)
+//
+// Además, cada bandera se puede dar como variable: -url-publica es
+// OPENMUNI_URL_PUBLICA, -db es OPENMUNI_DB, etc. (la línea de comandos gana).
+// Los registros salen en JSON por la salida de errores, con el id de pedido
+// y los DNI, emails y teléfonos enmascarados.
+//
+// Respaldo en caliente (VACUUM INTO, sin parar la plataforma):
+//
+//	openmuni-plataforma respaldo -db /datos/openmuni.db -destino /datos/respaldo-2026-12-12.db
 package main
 
 import (
@@ -33,10 +45,17 @@ import (
 	"syscall"
 	"time"
 
+	"openmuni/internal/entorno"
+	"openmuni/internal/observabilidad"
+	"openmuni/internal/open311"
+	"openmuni/internal/perfil"
 	"openmuni/internal/plataforma"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "respaldo" {
+		os.Exit(comandoRespaldo(os.Args[2:]))
+	}
 	semilla := flag.String("semilla", "semillas/libertador-san-martin.json", "archivo JSON con el contenido inicial del organismo")
 	base := flag.String("db", "openmuni.db", "archivo SQLite (':memory:' para no guardar nada)")
 	dir := flag.String("addr", ":8080", "dirección donde escuchar")
@@ -44,17 +63,24 @@ func main() {
 	tasa := flag.Float64("tasa", plataforma.TasaPorDefecto, "pedidos por segundo por IP en /api/v1 y /mcp (negativo: sin límite)")
 	rafaga := flag.Int("rafaga", plataforma.RafagaPorDefecto, "ráfaga de pedidos permitida por IP")
 	proxy := flag.Bool("detras-de-proxy", false, "tomar la IP del cliente de X-Forwarded-For y marcar la cookie del panel como Secure")
-	urlPublica := flag.String("url-publica", "", "dirección pública de la plataforma (https://...), para los links de pago y de verificación de certificados")
+	urlPublica := flag.String("url-publica", "", "dirección pública de la plataforma (https://...), para los links de pago, certificados, calendarios y Open311")
+	contacto := flag.String("contacto", "", "email institucional que se publica en Open311, datos abiertos y el descriptor público")
+	nivel := flag.String("nivel-log", "info", "nivel de registro: debug, info, warn o error")
 	admin := flag.Bool("crear-admin", false, "crear un administrador del panel y salir (contraseña en "+EnvClaveAdmin+" o por la entrada estándar)")
 	adminEmail := flag.String("admin-email", "", "email del administrador (con -crear-admin)")
 	adminNombre := flag.String("admin-nombre", "", "nombre del administrador (con -crear-admin)")
 	flag.Parse()
+	if err := entorno.Aplicar(flag.CommandLine, os.LookupEnv); err != nil {
+		slog.Error("configuración inválida", "error", err)
+		os.Exit(2)
+	}
 
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	log := observabilidad.NuevoLogger(os.Stderr, "plataforma", perfil.Version, observabilidad.NivelDe(*nivel))
+	slog.SetDefault(log)
 	if *admin {
 		adminACrear = &[2]string{*adminEmail, *adminNombre}
 	}
-	if err := correr(log, *semilla, *base, *dir, *zona, *urlPublica, *tasa, *rafaga, *proxy); err != nil {
+	if err := correr(log, *semilla, *base, *dir, *zona, *urlPublica, *contacto, *tasa, *rafaga, *proxy); err != nil {
 		log.Error("la plataforma se detuvo", "error", err)
 		os.Exit(1)
 	}
@@ -63,13 +89,18 @@ func main() {
 // adminACrear (email, nombre) es el administrador a crear con -crear-admin.
 var adminACrear *[2]string
 
-func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica string, tasa float64, rafaga int, proxy bool) error {
+func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica, contacto string, tasa float64, rafaga int, proxy bool) error {
 	clave := os.Getenv("OPENMUNI_CLAVE_GESTION")
 	claveConf := os.Getenv("OPENMUNI_CLAVE_CONFIRMACION")
 	if claveConf == "" {
 		log.Warn("OPENMUNI_CLAVE_CONFIRMACION vacía: los tokens de confirmación no sobreviven a un reinicio ni sirven entre réplicas")
 	} else if len(claveConf) < 32 {
 		return errors.New("OPENMUNI_CLAVE_CONFIRMACION tiene que tener al menos 32 caracteres")
+	}
+
+	integraciones, err := open311.LeerIntegraciones(os.Getenv("OPENMUNI_OPEN311_CLAVES"))
+	if err != nil {
+		return err
 	}
 
 	sem, err := plataforma.LeerSemilla(semilla)
@@ -105,7 +136,9 @@ func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica string, tasa 
 
 	h := plataforma.APICon(s, plataforma.Config{ClaveGestion: clave, ClaveConfirmacion: []byte(claveConf),
 		Tasa: tasa, Rafaga: rafaga, ConfiarProxy: proxy, CookieSegura: proxy, Registro: log,
-		MCPGestion: mcpGestion(s, claveConf, log)})
+		MCPGestion: mcpGestion(s, claveConf, log),
+		Observador: observabilidad.Nuevo("plataforma", perfil.Version, log),
+		Interop:    plataforma.Interop{Open311: integraciones, Contacto: contacto, ClaveMetricas: os.Getenv("OPENMUNI_CLAVE_METRICAS")}})
 	srv := &http.Server{
 		Addr:              dir,
 		Handler:           h,
@@ -140,4 +173,32 @@ func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica string, tasa 
 		return err
 	}
 	return nil
+}
+
+// comandoRespaldo copia la base con VACUUM INTO y verifica la copia.
+func comandoRespaldo(args []string) int {
+	fs := flag.NewFlagSet("respaldo", flag.ContinueOnError)
+	base := fs.String("db", "openmuni.db", "archivo SQLite de la plataforma")
+	destino := fs.String("destino", "", "archivo nuevo donde dejar la copia (no puede existir)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	// -db se puede tomar de OPENMUNI_DB, como al servir; -destino no.
+	if err := entorno.Aplicar(fs, func(k string) (string, bool) {
+		if k != entorno.Variable("db") {
+			return "", false
+		}
+		return os.LookupEnv(k)
+	}); err != nil {
+		slog.Error("configuración inválida", "error", err)
+		return 2
+	}
+	ctx, cancelar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancelar()
+	if err := plataforma.Respaldar(ctx, *base, *destino); err != nil {
+		slog.Error("respaldo fallido", "error", err)
+		return 1
+	}
+	slog.Info("respaldo listo y verificado", "origen", *base, "destino", *destino)
+	return 0
 }

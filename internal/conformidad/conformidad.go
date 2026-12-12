@@ -106,7 +106,7 @@ func Correr(ctx context.Context, urlMCP string, op Opciones) ([]Resultado, error
 	}
 	defer cs.Close()
 
-	s := &suite{cs: cs, op: op, caps: map[string]bool{}}
+	s := &suite{cs: cs, op: op, caps: map[string]bool{}, url: urlMCP}
 	var out []Resultado
 	for _, p := range puntos {
 		r := Resultado{Punto: p.nombre, Descripcion: p.descripcion, Estado: OK}
@@ -158,6 +158,7 @@ func Fallas(rs []Resultado) int {
 type suite struct {
 	cs   *mcp.ClientSession
 	op   Opciones
+	url  string          // dirección del MCP (los servicios HTTP cuelgan de la misma base)
 	caps map[string]bool // grupos de herramientas publicados
 	info perfil.Municipio
 	// expediente propio (si se pudo iniciar un trámite) o el de Opciones.

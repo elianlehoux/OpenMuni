@@ -98,7 +98,7 @@ func (s *Store) extenderTurno(ctx context.Context, c consultor, t *perfil.Turno)
 			t.CancelableHasta = "hasta el " + dominio.FechaEnPalabras(ini.Add(-time.Duration(horas)*time.Hour))
 		}
 	}
-	return nil
+	return s.calendarioTurno(ctx, c, t) // interop.go
 }
 
 var _ perfil.ConPlazoCancelacion = (*Store)(nil)

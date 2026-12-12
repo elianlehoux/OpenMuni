@@ -83,6 +83,8 @@ El **perfil MCP municipal** (versión 0.3) es el mismo contrato para todos los o
 
 Las que cambian algo van en dos pasos: la primera llamada devuelve un resumen y un `token_confirmacion`, y solo actúan cuando se repite con ese token, después de que el vecino dice que sí (`confirmado=true` quedó obsoleto y no ejecuta nada). Ninguna paga ni firma por el vecino: una boleta da el código y el link para que pague él. El router publica las 40 y suma las suyas (`ubicar_vecino`, `listar_organismos`, `que_puedo_hacer`, `herramientas_de_organismo`, `usar_herramienta` y `consultar_seguimiento`, que encuentra un reclamo, turno o expediente solo con su número): 46 en total.
 
+Además del MCP, la plataforma habla estándares abiertos ([interoperabilidad](docs/interoperabilidad.md)): reclamos por **Open311 GeoReport v2** para otras aplicaciones, **datos abiertos** (catálogo DCAT, CSV y JSON con licencia CC-BY 4.0, sin datos personales), **calendarios iCal** de recolección y de cada turno reservado, y un descriptor en `/.well-known/openmuni.json` con el que un router arma su registro (`openmuni-router registro importar`). Un municipio que ya tiene Open311 entra con `openmuni-adaptador -open311`. Para ponerlo en producción (contenedores, TLS, respaldo, métricas en `/metricas`, `/salud` y `/listo`) está la [guía de despliegue](docs/despliegue.md).
+
 ## Sumar un municipio que ya tiene sistema
 
 ```sh
@@ -134,9 +136,9 @@ Sale con 0 si no hubo fallas y con 1 si algún punto falló, así que sirve en C
 
 | Comando | Qué hace |
 |---|---|
-| `openmuni-router` | El conector único del vecino (`-stdio` o HTTP en `/mcp`) |
-| `openmuni-plataforma` | Plataforma de un municipio: API REST, panel de gestión, MCP de vecinos (`/mcp`) y del personal (`/mcp/gestion`). `-crear-admin` da de alta el primer administrador |
-| `openmuni-adaptador` | Expone un sistema existente con el perfil MCP a partir de un conector YAML |
+| `openmuni-router` | El conector único del vecino (`-stdio` o HTTP en `/mcp`); `registro importar\|validar` arma su registro desde los descriptores |
+| `openmuni-plataforma` | Plataforma de un municipio: API REST, panel de gestión, MCP de vecinos (`/mcp`) y del personal (`/mcp/gestion`), Open311 y datos abiertos. `-crear-admin` da de alta el primer administrador; `respaldo` copia la base en caliente |
+| `openmuni-adaptador` | Expone un sistema existente con el perfil MCP a partir de un conector YAML o de una API Open311 |
 | `openmuni-mapear` | Genera el conector de un sistema existente |
 | `openmuni-conformidad` | Prueba si un servidor MCP cumple el perfil municipal |
 | `openmuni-demo` | Todo junto, con el recorrido de ejemplo |
@@ -149,6 +151,8 @@ Sale con 0 si no hubo fallas y con 1 si algún punto falló, así que sirve en C
 - [Servicios al vecino](docs/modulos/servicios-al-vecino.md): información útil, avisos, reclamos, turnos y expedientes a fondo, y mascotas.
 - [Gestión municipal](docs/modulos/gestion-municipal.md): el lado del empleado, con usuarios y roles por área, auditoría encadenada, bandeja, ventanilla, tablero, panel sin JavaScript, avisos por email y MCP del personal en `/mcp/gestion`.
 - [Rentas, libre deuda, faltas y habilitaciones](docs/modulos/rentas-faltas-habilitaciones.md): deuda y boletas con código de pago, certificados verificables, multas con descuento y descargo, habilitaciones por etapas.
+- [Interoperabilidad](docs/interoperabilidad.md): Open311, datos abiertos, calendarios, descubrimiento y registro federado; identidad (Mi Argentina, OIDC) como trabajo futuro.
+- [Despliegue](docs/despliegue.md): contenedores, configuración `OPENMUNI_*`, TLS detrás de un proxy, respaldo con `VACUUM INTO`, actualización y recursos mínimos.
 - [Relevamiento de funciones municipales](docs/catalogo-munidigital.md): los módulos que ofrece hoy el mercado y cuáles cubre OpenMuni.
 
 OpenMuni es un proyecto independiente, escrito desde cero. No usa código, textos ni diseño de ningún producto comercial; el relevamiento solo describe funciones públicas.

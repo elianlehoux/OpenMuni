@@ -308,6 +308,8 @@ type TurnoExtendido struct {
 	Accesibilidad   string        `json:"accesibilidad,omitempty"`
 	CancelableHasta string        `json:"cancelable_hasta,omitempty" jsonschema:"hasta cuándo se puede cancelar o reprogramar, en palabras"`
 	Asistencia      string        `json:"asistencia,omitempty" jsonschema:"presente, ausente o atendido, cuando ya pasó"`
+	// Calendario es el enlace al .ics del turno (capacidad calendario_turnos).
+	Calendario string `json:"calendario,omitempty" jsonschema:"enlace para agregar el turno al calendario del celular (archivo .ics, con recordatorio); se le puede pasar tal cual al vecino"`
 }
 
 // PreferenciasTurno para buscar_turnos.
