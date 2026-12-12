@@ -92,7 +92,8 @@ func ProbarContratoCon(t testing.TB, urlMCP string, op Opciones) {
 // contrato. Devuelve error solo si no se pudo conectar.
 func Correr(ctx context.Context, urlMCP string, op Opciones) ([]Resultado, error) {
 	if op.HTTPClient == nil {
-		op.HTTPClient = &http.Client{Timeout: 30 * time.Second}
+		op.HTTPClient = &http.Client{Timeout: 30 * time.Second,
+			Transport: conEspera{base: http.DefaultTransport, intentos: 4, maxEspera: 5 * time.Second}}
 	}
 	if op.TiempoPorPunto <= 0 {
 		op.TiempoPorPunto = 30 * time.Second

@@ -593,14 +593,14 @@ func (sv *servidor) emitirLibreDeuda(ctx context.Context, in inLibreDeuda) (outL
 	firmado := firmaLibreDeuda{Pedido: p, Vence: vista.Vence}
 	firmado.Pedido.ClaveIdempotencia = ""
 	if in.TokenConfirmacion == "" {
-		objeto := "el inmueble de partida " + p.Clave
+		objeto := "del inmueble de partida " + p.Clave
 		if p.Tipo == ObjetoAutomotor {
-			objeto = "el vehículo de patente " + p.Clave
+			objeto = "del vehículo de patente " + p.Clave
 		}
 		if vista.Descripcion != "" {
 			objeto += " (" + vista.Descripcion + ")"
 		}
-		resumen := fmt.Sprintf("Vas a emitir un certificado de libre deuda de tasas de %s", objeto)
+		resumen := fmt.Sprintf("Vas a emitir un certificado de libre deuda de tasas %s", objeto)
 		if vista.Titular != "" {
 			resumen += ", a nombre de " + vista.Titular
 		}

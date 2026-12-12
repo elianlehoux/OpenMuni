@@ -84,13 +84,13 @@ func objetoImponible(ctx context.Context, c consultor, tipo, clave string) (obje
 }
 
 type cuotaFila struct {
-	id                    int64
-	tasaID, tasa          string
-	interes, recargo2     float64
-	periodo, vence1       string
-	vence2                string
-	monto1, monto2        int64
-	estado                string
+	id                int64
+	tasaID, tasa      string
+	interes, recargo2 float64
+	periodo, vence1   string
+	vence2            string
+	monto1, monto2    int64
+	estado            string
 }
 
 func cuotasImpagas(ctx context.Context, c consultor, tipo, clave string) ([]cuotaFila, error) {
@@ -915,7 +915,7 @@ func (s *Store) SimularPlanDePago(ctx context.Context, in perfil.ConsultaDeuda) 
 			sim.Opciones = append(sim.Opciones, perfil.OpcionPlan{Plan: p.ID, Nombre: p.Nombre, Cuotas: n, Anticipo: imp(anticipo),
 				ValorCuota: imp(cuota), TotalFinanciado: imp(anticipo + cuota*int64(n)),
 				InteresMensual: strings.Replace(strconv.FormatFloat(p.InteresMensual*100, 'f', -1, 64), ".", ",", 1) + " % mensual",
-				Requisitos: nn(p.Requisitos)})
+				Requisitos:     nn(p.Requisitos)})
 		}
 	}
 	if len(sim.Opciones) == 0 {

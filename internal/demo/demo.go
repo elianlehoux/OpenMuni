@@ -325,6 +325,10 @@ func Guion(ctx context.Context, cs *mcp.ClientSession, w io.Writer) error {
 	}
 	fmt.Fprintf(w, "   reclamo %s, estado %s (con clave de seguimiento para ver el detalle)\n", r1.Reclamo.Numero, r1.Reclamo.Estado)
 
+	if err := guionModulos(ctx, p, vecina); err != nil {
+		return err
+	}
+
 	p.titulo("Consulta un expediente en Villa Ejemplo, que tiene un sistema viejo enchufado con un conector generado")
 	var ex struct {
 		Numero     string `json:"numero"`

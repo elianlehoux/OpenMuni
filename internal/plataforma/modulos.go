@@ -370,9 +370,9 @@ type ActaSemilla struct {
 
 // SemillaHabilitaciones es la sección "habilitaciones" de la semilla.
 type SemillaHabilitaciones struct {
-	Config   ConfigHabilitaciones `json:"config"`
-	Rubros   []RubroSemilla       `json:"rubros"`
-	Comercios []ComercioSemilla   `json:"comercios"`
+	Config    ConfigHabilitaciones `json:"config"`
+	Rubros    []RubroSemilla       `json:"rubros"`
+	Comercios []ComercioSemilla    `json:"comercios"`
 }
 
 // ConfigHabilitaciones configura el módulo de habilitaciones.

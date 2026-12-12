@@ -48,7 +48,7 @@ type plantilla struct {
 const (
 	textoConfirmar = " Se hace en dos pasos. 1) Llamá sin token_confirmacion: el organismo valida todo y devuelve un resumen y un token_confirmacion; " +
 		"todavía no se hizo nada. 2) Leele el resumen al vecino y, solo si dice que sí, repetí la llamada con los mismos datos y ese token_confirmacion " +
-		"(confirmado=true sin token no ejecuta nada). El token vence a los 10 minutos y sirve una sola vez; si cambia algún dato, volvé al paso 1. " +
+		"(confirmado=true sin token no ejecuta nada: no hace falta mandarlo). El token vence a los 10 minutos y sirve una sola vez; si cambia algún dato, volvé al paso 1. " +
 		"Podés mandar clave_idempotencia; si no, el router la deriva del token, así repetir exactamente la misma confirmación no duplica nada. " +
 		"Si el resultado es resultado_incierto, no la repitas a ciegas: consultá antes si se hizo. " +
 		"Al terminar, dale al vecino lo que devuelve para seguirlo (número, clave_seguimiento, código de pago o de verificación): la clave_seguimiento se muestra una sola vez."

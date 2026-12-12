@@ -122,7 +122,9 @@ func (a actaFila) impaga() bool {
 	return a.estado == perfil.ActaPendiente || a.estado == perfil.ActaEnJuzgado || a.estado == perfil.ActaResuelta
 }
 
-func (a actaFila) pagable() bool { return a.estado == perfil.ActaPendiente || a.estado == perfil.ActaResuelta }
+func (a actaFila) pagable() bool {
+	return a.estado == perfil.ActaPendiente || a.estado == perfil.ActaResuelta
+}
 
 func (a actaFila) conDescuento(al string) bool {
 	return a.estado == perfil.ActaPendiente && !a.descuentoPerdido && a.descuentoHasta != "" && al <= a.descuentoHasta
