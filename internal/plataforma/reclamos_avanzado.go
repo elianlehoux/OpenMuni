@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -128,6 +129,17 @@ func (s *Store) ajustarReapertura(r *perfil.Reclamo) {
 	}
 }
 
+// cuadra reduce una dirección a la calle y la centena ("Mitre al 300").
+func cuadra(d string) string {
+	campos := strings.Fields(d)
+	for i := len(campos) - 1; i > 0; i-- {
+		if n, err := strconv.Atoi(campos[i]); err == nil {
+			return fmt.Sprintf("%s al %d", strings.Join(campos[:i], " "), n/100*100)
+		}
+	}
+	return d
+}
+
 // plegarDireccion deja solo letras y números de una dirección, para
 // comparar "Av. San Martín 250" con "san martin 250".
 func plegarDireccion(d string) string {
@@ -180,6 +192,9 @@ func (s *Store) ReclamosSimilares(ctx context.Context, n perfil.NuevoReclamo) ([
 			cerca = true
 		}
 		if cerca {
+			// La dirección exacta de otro vecino no se muestra: alcanza la
+			// cuadra para reconocer el problema.
+			r.Direccion = cuadra(r.Direccion)
 			out = append(out, r)
 		}
 	}

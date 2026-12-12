@@ -328,6 +328,13 @@ type ConTurnosAvanzados interface {
 	ReprogramarTurno(ctx context.Context, codigo string, c Credencial, nuevoInicio string, aplicar bool) (Turno, error)
 }
 
+// ConPlazoCancelacion lo implementa un backend que pone un plazo mínimo
+// para cancelar: la vista previa de cancelar_turno lo avisa antes de pedir
+// la confirmación del vecino.
+type ConPlazoCancelacion interface {
+	ValidarCancelacion(ctx context.Context, t Turno) error
+}
+
 // ---- Expedientes ----
 
 // Estados de un expediente (perfil 0.3).

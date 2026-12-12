@@ -101,6 +101,14 @@ func (s *Store) extenderTurno(ctx context.Context, c consultor, t *perfil.Turno)
 	return nil
 }
 
+var _ perfil.ConPlazoCancelacion = (*Store)(nil)
+
+// ValidarCancelacion: la vista previa de cancelar_turno avisa si ya pasó el
+// plazo, antes de pedirle la confirmación al vecino.
+func (s *Store) ValidarCancelacion(ctx context.Context, t perfil.Turno) error {
+	return s.dentroDelPlazoDeCambio(ctx, s.db, t, "cancelar")
+}
+
 // dentroDelPlazoDeCambio controla el plazo mínimo para cancelar o
 // reprogramar (cancelar_hasta_horas antes del turno).
 func (s *Store) dentroDelPlazoDeCambio(ctx context.Context, c consultor, t perfil.Turno, que string) error {

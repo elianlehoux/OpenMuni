@@ -739,6 +739,11 @@ func (sv *servidor) cancelarTurno(ctx context.Context, in inCancelar) (outTurno,
 			return outTurno{}, dominio.ErrConflicto("turno_no_vigente", "ese turno ya está "+t.Estado,
 				"Contale al vecino que ese turno ya no está vigente; si quiere otro, usá turnos_disponibles.")
 		}
+		if pc, ok := sv.b.(ConPlazoCancelacion); ok {
+			if err := pc.ValidarCancelacion(ctx, t); err != nil {
+				return outTurno{}, err
+			}
+		}
 		resumen = fmt.Sprintf("Vas a cancelar el turno de «%s» del %s, a nombre de %s. Después no se puede deshacer: habría que sacar otro.",
 			t.Servicio, siVacio(t.Texto, textoFecha(t.Inicio)), t.Nombre)
 	}
