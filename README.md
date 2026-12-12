@@ -112,4 +112,4 @@ OpenMuni es un proyecto independiente, escrito desde cero. No usa código, texto
 
 ## Licencia
 
-OpenMuni es software libre bajo la [GNU GPL v3.0](LICENSE): podés usarlo, estudiarlo, modificarlo y redistribuirlo, y las versiones modificadas que se distribuyan tienen que mantener la misma licencia.
+OpenMuni es software libre bajo la [GNU AGPL v3.0](LICENSE): podés usarlo, estudiarlo, modificarlo y redistribuirlo. Quien distribuya una versión modificada, o la ofrezca como servicio web, tiene que publicar su código con la misma licencia.

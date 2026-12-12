@@ -34,7 +34,7 @@ Las tres hablan el mismo **perfil MCP municipal**, así que para el router (y pa
 - **Adaptador**: drivers para PostgreSQL, MySQL, SQL Server y Oracle (hoy solo SQLite); autenticación OAuth y por certificado contra APIs municipales; formularios web con sesión.
 - **Generador de conectores**: más fuentes (WSDL/SOAP, exportaciones CSV), mapeo de turnos e inicio de trámites, y pruebas automáticas de escritura contra un entorno de prueba del municipio.
 - **Operación**: imagen de contenedor, métricas, panel del router para la provincia.
-- **Licencia**: GPL-3.0. Si más adelante se ofrece como servicio alojado, conviene evaluar AGPL-3.0 para que las mejoras hechas en servidores también vuelvan a la comunidad.
+- **Licencia**: AGPL-3.0, para que las mejoras también vuelvan a la comunidad cuando alguien lo ofrezca como servicio alojado a municipios.
 
 ## Qué no hace (a propósito)
 
