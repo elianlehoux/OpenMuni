@@ -64,8 +64,13 @@ type Campo struct {
 	Etiqueta    string `json:"etiqueta"`
 	Obligatorio bool   `json:"obligatorio"`
 	// Tipo valida y normaliza la respuesta: texto (por defecto), dni, cuit,
-	// email, telefono o patente.
+	// email, telefono, patente, fecha, numero u opcion.
 	Tipo string `json:"tipo,omitempty"`
+	// Opciones válidas de un campo de tipo opcion.
+	Opciones []string `json:"opciones,omitempty" yaml:"opciones,omitempty"`
+	// Min y Max acotan un campo de tipo numero.
+	Min *int `json:"min,omitempty" yaml:"min,omitempty"`
+	Max *int `json:"max,omitempty" yaml:"max,omitempty"`
 }
 
 // Categoria de reclamo.
@@ -73,6 +78,11 @@ type Categoria struct {
 	ID     string `json:"id"`
 	Nombre string `json:"nombre"`
 	Area   string `json:"area,omitempty"`
+	// PlazoDiasHabiles es el plazo de resolución que se compromete el área.
+	PlazoDiasHabiles int `json:"plazo_dias_habiles,omitempty" yaml:"-"`
+	// DerivaA dice que esto no lo atiende el organismo: no se carga el
+	// reclamo y se le da al vecino el contacto de quien sí.
+	DerivaA *Derivacion `json:"deriva_a,omitempty" yaml:"-"`
 }
 
 // Vistas de un reclamo.
@@ -100,6 +110,7 @@ type Reclamo struct {
 	Actualizado string       `json:"actualizado,omitempty"`
 	Historial   []Movimiento `json:"historial,omitempty"`
 	Vista       string       `json:"vista,omitempty"`
+	ReclamoExtendido
 	// ClaveSeguimiento se devuelve una sola vez, al crear el reclamo.
 	ClaveSeguimiento string `json:"clave_seguimiento,omitempty"`
 }
@@ -113,11 +124,12 @@ type Movimiento struct {
 
 // ServicioTurno es una agenda donde se pueden sacar turnos.
 type ServicioTurno struct {
-	ID          string `json:"id"`
-	Nombre      string `json:"nombre"`
-	Area        string `json:"area,omitempty"`
-	Direccion   string `json:"direccion,omitempty" yaml:"direccion,omitempty"`
-	DuracionMin int    `json:"duracion_min"`
+	ID                string `json:"id"`
+	Nombre            string `json:"nombre"`
+	Area              string `json:"area,omitempty"`
+	Direccion         string `json:"direccion,omitempty" yaml:"direccion,omitempty"`
+	DuracionMin       int    `json:"duracion_min"`
+	ServicioExtendido `yaml:"-"`
 }
 
 // Cupo libre en una agenda.
@@ -131,14 +143,15 @@ type Cupo struct {
 
 // Turno reservado.
 type Turno struct {
-	Codigo     string `json:"codigo"`
-	ServicioID string `json:"servicio_id"`
-	Servicio   string `json:"servicio"`
-	Inicio     string `json:"inicio"`
-	Nombre     string `json:"nombre"`
-	Estado     string `json:"estado"`
-	Direccion  string `json:"direccion,omitempty" yaml:"direccion,omitempty"`
-	Texto      string `json:"texto,omitempty" yaml:"-"`
+	Codigo         string `json:"codigo"`
+	ServicioID     string `json:"servicio_id"`
+	Servicio       string `json:"servicio"`
+	Inicio         string `json:"inicio"`
+	Nombre         string `json:"nombre"`
+	Estado         string `json:"estado"`
+	Direccion      string `json:"direccion,omitempty" yaml:"direccion,omitempty"`
+	Texto          string `json:"texto,omitempty" yaml:"-"`
+	TurnoExtendido `yaml:"-"`
 	// ClaveSeguimiento se devuelve una sola vez, al reservar.
 	ClaveSeguimiento string `json:"clave_seguimiento,omitempty" yaml:"-"`
 }
@@ -152,6 +165,7 @@ type Expediente struct {
 	AreaActual  string       `json:"area_actual,omitempty"`
 	Creado      string       `json:"creado"`
 	Movimientos []Movimiento `json:"movimientos,omitempty"`
+	ExpedienteExtendido
 	// ClaveSeguimiento se devuelve una sola vez, al iniciar el trámite.
 	ClaveSeguimiento string `json:"clave_seguimiento,omitempty"`
 }
@@ -162,6 +176,9 @@ type Vecino struct {
 	DNI      string `json:"dni,omitempty" jsonschema:"número de DNI; puede tener puntos"`
 	Email    string `json:"email,omitempty" jsonschema:"email para avisos, solo si el vecino quiere darlo"`
 	Telefono string `json:"telefono,omitempty" jsonschema:"teléfono para avisos, solo si el vecino quiere darlo"`
+	// AceptaAvisos es el consentimiento para recibir avisos de cambios de
+	// estado en el email o el teléfono que dio.
+	AceptaAvisos bool `json:"acepta_avisos,omitempty" jsonschema:"true solo si el vecino dijo que quiere recibir avisos cuando cambie el estado (hace falta email o teléfono)"`
 }
 
 // NuevoReclamo son los datos para cargar un reclamo. Los datos del vecino son
@@ -173,6 +190,11 @@ type NuevoReclamo struct {
 	Lat         *float64 `json:"lat,omitempty" jsonschema:"latitud, solo si viene de un mapa"`
 	Lon         *float64 `json:"lon,omitempty" jsonschema:"longitud, solo si viene de un mapa"`
 	Vecino      Vecino   `json:"vecino,omitzero" jsonschema:"datos de contacto, opcionales"`
+	// Fotos son enlaces https a fotos del problema (hasta 3).
+	Fotos []string `json:"fotos,omitempty" jsonschema:"hasta 3 enlaces https:// a fotos del problema que el vecino ya subió; nunca inventes enlaces"`
+	// Canal de ingreso (asistente, web, api, panel). Lo completa quien recibe
+	// el pedido, no el vecino.
+	Canal string `json:"-"`
 	// ClaveIdempotencia evita duplicados si el mismo pedido llega dos veces.
 	ClaveIdempotencia string `json:"clave_idempotencia,omitempty" jsonschema:"opcional: un texto único por pedido (por ejemplo un UUID); si el mismo pedido llega dos veces no se duplica"`
 }
@@ -183,6 +205,11 @@ type NuevaReserva struct {
 	Inicio            string `json:"inicio,omitempty" jsonschema:"fecha y hora del cupo, tal como la devuelve turnos_disponibles (obligatorio)"`
 	Vecino            Vecino `json:"vecino,omitzero" jsonschema:"nombre y DNI de quien va al turno (obligatorios)"`
 	ClaveIdempotencia string `json:"clave_idempotencia,omitempty" jsonschema:"opcional: un texto único por pedido; si el mismo pedido llega dos veces no se duplica"`
+	// Para indica que el turno es para otra persona, una mascota o un
+	// vehículo; vacío, es para el vecino.
+	Para *Destinatario `json:"para,omitempty" jsonschema:"solo si el turno es para otra persona, una mascota o un vehículo (ver para en listar_servicios_turnos)"`
+	// Accesibilidad: lo que necesita quien va al turno.
+	Accesibilidad string `json:"accesibilidad,omitempty" jsonschema:"opcional: lo que necesita quien va (silla de ruedas, intérprete de lengua de señas, etc.), con sus palabras"`
 }
 
 // NuevoTramite son los datos para iniciar un trámite online.

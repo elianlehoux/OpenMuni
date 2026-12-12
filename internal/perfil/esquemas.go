@@ -77,3 +77,67 @@ func Herramientas(ctx context.Context) ([]*mcp.Tool, error) {
 	})
 	return esquemas, esquemasErr
 }
+
+// El stub declara también los módulos opcionales, así Herramientas trae los
+// esquemas de todas las herramientas que puede publicar un organismo.
+var (
+	_ ConAvisos               = stub{}
+	_ ConInformacion          = stub{}
+	_ ConReclamosAvanzados    = stub{}
+	_ ConTurnosAvanzados      = stub{}
+	_ ConExpedientesAvanzados = stub{}
+	_ ConMascotas             = stub{}
+)
+
+func (stub) AvisosVigentes(context.Context) ([]Aviso, error) { return nil, ErrNoSoportado }
+func (stub) DondeHago(context.Context, string) (DondeSeHace, error) {
+	return DondeSeHace{}, ErrNoSoportado
+}
+func (stub) ContactoDeArea(context.Context, string) (ContactoArea, error) {
+	return ContactoArea{}, ErrNoSoportado
+}
+func (stub) FarmaciasDeTurno(context.Context, string, string) ([]FarmaciaTurno, error) {
+	return nil, ErrNoSoportado
+}
+func (stub) Recoleccion(context.Context, string, string) (Recoleccion, error) {
+	return Recoleccion{}, ErrNoSoportado
+}
+func (stub) ReclamosSimilares(context.Context, NuevoReclamo) ([]ReclamoSimilar, error) {
+	return nil, ErrNoSoportado
+}
+func (stub) SumarseAReclamo(context.Context, string, Vecino, bool) (Reclamo, error) {
+	return Reclamo{}, ErrNoSoportado
+}
+func (stub) ReabrirReclamo(context.Context, string, Credencial, string, bool) (Reclamo, error) {
+	return Reclamo{}, ErrNoSoportado
+}
+func (stub) CalificarReclamo(context.Context, string, Credencial, int, string, bool) (Reclamo, error) {
+	return Reclamo{}, ErrNoSoportado
+}
+func (stub) ConsultarReclamoTitular(context.Context, string, Credencial) (Reclamo, error) {
+	return Reclamo{}, ErrNoSoportado
+}
+func (stub) ConsultarExpedienteTitular(context.Context, string, Credencial) (Expediente, error) {
+	return Expediente{}, ErrNoSoportado
+}
+func (stub) ConsultarTurnoTitular(context.Context, string, Credencial) (Turno, error) {
+	return Turno{}, ErrNoSoportado
+}
+func (stub) CancelarTurnoTitular(context.Context, string, Credencial) (Turno, error) {
+	return Turno{}, ErrNoSoportado
+}
+func (stub) ReprogramarTurno(context.Context, string, Credencial, string, bool) (Turno, error) {
+	return Turno{}, ErrNoSoportado
+}
+func (stub) ResponderObservacion(context.Context, string, Credencial, string, []string, bool) (Expediente, error) {
+	return Expediente{}, ErrNoSoportado
+}
+func (stub) RegistrarMascota(context.Context, NuevaMascota, bool) (Mascota, error) {
+	return Mascota{}, ErrNoSoportado
+}
+func (stub) ReportarMascota(context.Context, NuevoReporteMascota, bool) (ReporteMascota, error) {
+	return ReporteMascota{}, ErrNoSoportado
+}
+func (stub) BuscarMascotasPerdidas(context.Context, FiltroMascotas) ([]ReporteMascota, error) {
+	return nil, ErrNoSoportado
+}

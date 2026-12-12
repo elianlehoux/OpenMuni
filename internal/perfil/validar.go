@@ -34,6 +34,10 @@ func (v Vecino) Normalizar(obligatorio bool) (Vecino, error) {
 	if v.Telefono, err = dominio.NormalizarTelefono("vecino.telefono", v.Telefono); err != nil {
 		return v, err
 	}
+	if v.AceptaAvisos && v.Email == "" && v.Telefono == "" {
+		return v, dominio.ErrInvalido("contacto_faltante", "vecino.acepta_avisos", "para recibir avisos hace falta un email o un teléfono",
+			"Preguntale al vecino a qué email o teléfono quiere los avisos; si no quiere darlo, mandá acepta_avisos en false.")
+	}
 	return v, nil
 }
 
@@ -59,6 +63,9 @@ func (r NuevoReclamo) Normalizar() (NuevoReclamo, error) {
 	if r.Vecino, err = r.Vecino.Normalizar(false); err != nil {
 		return r, err
 	}
+	if r.Fotos, err = dominio.NormalizarURLs("fotos", r.Fotos, MaxFotosReclamo); err != nil {
+		return r, err
+	}
 	r.ClaveIdempotencia, err = normalizarClaveIdem(r.ClaveIdempotencia)
 	return r, err
 }
@@ -75,6 +82,12 @@ func (r NuevaReserva) Normalizar() (NuevaReserva, error) {
 		return r, e.Con(HTurnosDisponibles)
 	}
 	if r.Vecino, err = r.Vecino.Normalizar(true); err != nil {
+		return r, err
+	}
+	if r.Para, err = r.Para.Normalizar(); err != nil {
+		return r, err
+	}
+	if r.Accesibilidad, err = dominio.Linea("accesibilidad", r.Accesibilidad, false, dominio.MaxDato); err != nil {
 		return r, err
 	}
 	r.ClaveIdempotencia, err = normalizarClaveIdem(r.ClaveIdempotencia)
@@ -127,6 +140,12 @@ func ValidarDatos(t Tramite, datos map[string]string) (map[string]string, error)
 			v, err = dominio.NormalizarTelefono(campo, v)
 		case "patente":
 			v, err = dominio.NormalizarPatente(campo, v)
+		case "fecha":
+			v, err = dominio.NormalizarFecha(campo, v)
+		case "numero":
+			v, err = dominio.NormalizarEntero(campo, v, valorO(f.Min, 0), valorO(f.Max, 1_000_000_000))
+		case "opcion":
+			v, err = dominio.NormalizarOpcion(campo, v, f.Opciones)
 		default:
 			v, err = dominio.Linea(campo, v, f.Obligatorio, dominio.MaxDato)
 		}

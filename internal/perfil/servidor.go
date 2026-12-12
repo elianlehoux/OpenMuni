@@ -36,7 +36,7 @@ const (
 
 // Version del perfil. La menor sube con cambios aditivos; la mayor, si se
 // rompe el contrato.
-const Version = "0.2"
+const Version = "0.3"
 
 var (
 	soloLectura = &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: ptr(false)}
@@ -117,7 +117,8 @@ type (
 	}
 	outReclamo struct {
 		Confirmacion
-		Reclamo *Reclamo `json:"reclamo,omitempty"`
+		Reclamo   *Reclamo         `json:"reclamo,omitempty"`
+		Similares []ReclamoSimilar `json:"similares,omitempty"`
 	}
 	outTurno struct {
 		Confirmacion
@@ -163,6 +164,10 @@ Cómo trabajar:
   confirmado=true sin token no ejecuta nada. Podés mandar clave_idempotencia para que un reintento no duplique la gestión.
 - Al terminar, dale al vecino el número y la clave de seguimiento y recomendale guardarlos: sin la clave solo se ve el estado.
 - Cuando una herramienta falla, la respuesta trae "que_hacer": seguilo.
+- Si el organismo las ofrece: donde_hago, contacto_de_area, farmacias_de_turno, que_dia_pasa_la_basura y avisos_vigentes no piden datos del vecino.
+  Antes de cargar un reclamo mirá "similares" en la vista previa: si es el mismo problema, ofrecé sumarse_a_reclamo en lugar de duplicarlo.
+  Las demás acciones nuevas (sumarse_a_reclamo, reabrir_reclamo, calificar_reclamo, reprogramar_turno, responder_observacion, registrar_mascota,
+  reportar_mascota_perdida, reportar_mascota_encontrada) también van en dos pasos con token_confirmacion.
 
 Qué no hacer:
 - Nunca pagues ni pidas datos de tarjetas o cuentas. Si algo se paga, explicá dónde y cómo según la ficha del trámite.
@@ -349,14 +354,7 @@ func (sv *servidor) registrar(s *mcp.Server) {
 			Description: "Cancela un turno con su código y la clave de seguimiento (o el DNI con el que se sacó). En dos pasos, con token_confirmacion.", Annotations: baja},
 			sv.cancelarTurno)
 	}
-	if a, ok := b.(ConAvisos); ok {
-		agregar(sv, s, &mcp.Tool{Name: HAvisos, Title: "Avisos vigentes",
-			Description: "Avisos vigentes del organismo: cortes programados, cambios de recolección, emergencias.", Annotations: soloLectura},
-			func(ctx context.Context, _ inVacio) (outAvisos, error) {
-				l, err := a.AvisosVigentes(ctx)
-				return outAvisos{Avisos: nn(l)}, err
-			})
-	}
+	sv.registrarServicios(s)
 }
 
 // ---- Trámites ----
@@ -520,6 +518,10 @@ func (sv *servidor) crearReclamo(ctx context.Context, in inCrearReclamo) (outRec
 		return outReclamo{}, e.Con(HCategorias)
 	}
 	n.Categoria = cat.ID
+	similares, extra, err := sv.extrasReclamo(ctx, &n, cat)
+	if err != nil {
+		return outReclamo{}, err
+	}
 	if err := sv.prevalidar(ctx, HCrearReclamo, n); err != nil {
 		return outReclamo{}, err
 	}
@@ -543,8 +545,11 @@ func (sv *servidor) crearReclamo(ctx context.Context, in inCrearReclamo) (outRec
 	default:
 		resumen += " Sin datos personales: se sigue con el número y la clave de seguimiento."
 	}
+	if extra != "" {
+		resumen += " " + extra
+	}
 	if in.TokenConfirmacion == "" {
-		return outReclamo{Confirmacion: sv.pedirConfirmacion(HCrearReclamo, firmado, resumen, in.Confirmado)}, nil
+		return outReclamo{Confirmacion: sv.pedirConfirmacion(HCrearReclamo, firmado, resumen, in.Confirmado), Similares: similares}, nil
 	}
 	var out outReclamo
 	if hecho, err := sv.autorizar(ctx, HCrearReclamo, firmado, in.TokenConfirmacion, clave, &out); err != nil || hecho {
@@ -604,7 +609,8 @@ func Publico(r Reclamo) Reclamo {
 	if act == "" && len(r.Historial) > 0 {
 		act = r.Historial[len(r.Historial)-1].Fecha
 	}
-	return Reclamo{Numero: r.Numero, Categoria: r.Categoria, Estado: r.Estado, Area: r.Area, Creado: r.Creado, Actualizado: act, Vista: VistaPublica}
+	return Reclamo{Numero: r.Numero, Categoria: r.Categoria, Estado: r.Estado, Area: r.Area, Creado: r.Creado, Actualizado: act, Vista: VistaPublica,
+		ReclamoExtendido: ReclamoExtendido{PlazoDiasHabiles: r.PlazoDiasHabiles, FechaEstimada: r.FechaEstimada, Adherentes: r.Adherentes, DuplicadoDe: r.DuplicadoDe}}
 }
 
 // ---- Turnos ----
@@ -625,6 +631,10 @@ func (sv *servidor) reservarTurno(ctx context.Context, in inReservar) (outTurno,
 		return outTurno{}, e.Con(HServicios)
 	}
 	serv := servs[i]
+	extra, err := sv.extrasReserva(n, serv)
+	if err != nil {
+		return outTurno{}, err
+	}
 	if err := sv.prevalidar(ctx, HReservarTurno, n); err != nil {
 		return outTurno{}, err
 	}
@@ -640,6 +650,9 @@ func (sv *servidor) reservarTurno(ctx context.Context, in inReservar) (outTurno,
 		resumen += " en " + serv.Direccion
 	}
 	resumen += fmt.Sprintf(", a nombre de %s (DNI %s).", n.Vecino.Nombre, dominio.EnmascararDNI(n.Vecino.DNI))
+	if extra != "" {
+		resumen += " " + extra
+	}
 	if in.TokenConfirmacion == "" {
 		return outTurno{Confirmacion: sv.pedirConfirmacion(HReservarTurno, firmado, resumen, in.Confirmado)}, nil
 	}

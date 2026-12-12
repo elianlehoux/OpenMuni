@@ -98,7 +98,8 @@ func TestServidor_InstruccionesYRecetas(t *testing.T) {
 }
 
 func TestDescriptor_BackendV01(t *testing.T) {
-	d := DescriptorDe(stub{})
+	// Solo la interfaz Backend: el stub implementa también los módulos opcionales.
+	d := DescriptorDe(struct{ Backend }{stub{}})
 	if d.Nombre != NombrePerfil || d.Capacidades["reclamos"] != "1.0" || d.Capacidades["tramites"] == "" {
 		t.Fatalf("descriptor: %+v", d)
 	}

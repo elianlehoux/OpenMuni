@@ -67,9 +67,7 @@ func DescriptorDe(b Backend) Descriptor {
 	if c.Turnos {
 		caps["turnos"] = v("1.0")
 	}
-	if _, ok := b.(ConAvisos); ok {
-		caps["avisos"] = "1.0"
-	}
+	capacidadesServicios(b, caps)
 	return Descriptor{Nombre: NombrePerfil, Version: Version, Capacidades: caps}
 }
 
