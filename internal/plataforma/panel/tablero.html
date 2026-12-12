@@ -1,0 +1,52 @@
+{{define "contenido"}}{{with .Datos}}{{$t := .T}}
+<h1>Tablero de gestión</h1>
+<form class="caja" method="get" action="/panel/tablero">
+ <div class="fila">
+  <div><label for="desde">Desde</label><input id="desde" name="desde" type="date" value="{{$t.Desde}}"></div>
+  <div><label for="hasta">Hasta</label><input id="hasta" name="hasta" type="date" value="{{$t.Hasta}}"></div>
+ </div>
+ <button type="submit">Actualizar</button>
+ {{if .PuedeExportar}}<a class="boton secundario" href="/panel/tablero.csv?desde={{$t.Desde}}&amp;hasta={{$t.Hasta}}">Descargar CSV</a>{{end}}
+</form>
+{{with $t.Total}}<div class="kpis" aria-label="Totales del período">
+ <div class="kpi">Ingresados<b>{{.Ingresados}}</b></div>
+ <div class="kpi">Resueltos<b>{{.Resueltos}}</b></div>
+ <div class="kpi">Mediana de resolución<b>{{if .MedianaDias}}{{decimal .MedianaDias}} d{{else}}-{{end}}</b></div>
+ <div class="kpi">El 90% se resolvió en<b>{{if .P90Dias}}{{decimal .P90Dias}} d{{else}}-{{end}}</b></div>
+ <div class="kpi">Resueltos en plazo<b>{{if .PctEnPlazo}}{{decimal .PctEnPlazo}}%{{else}}-{{end}}</b></div>
+ <div class="kpi">Abiertos hoy<b>{{.Abiertos}}</b></div>
+ <div class="kpi">Vencidos hoy<b>{{.Vencidos}}</b></div>
+ <div class="kpi">Satisfacción<b>{{if .Satisfaccion}}{{decimal .Satisfaccion}}/5{{else}}-{{end}}</b><span class="ayuda">{{.Calificaciones}} calificaciones</span></div>
+ <div class="kpi">Órdenes abiertas<b>{{$t.OrdenesAbiertas}}</b></div>
+</div>{{end}}
+
+
+
+<h2>Reclamos por área</h2>{{template "indicadores" (dict "L" $t.PorArea "Cat" false)}}
+<details><summary>Por categoría</summary>{{template "indicadores" (dict "L" $t.PorCategoria "Cat" true)}}</details>
+
+{{with $t.Expedientes}}<h2>Expedientes abiertos</h2><div class="tabla"><table><thead><tr><th scope="col">Área</th><th scope="col">Abiertos</th><th scope="col">Vencidos</th><th scope="col">Observados</th><th scope="col">Iniciados en el período</th></tr></thead><tbody>
+{{range .}}<tr><td>{{.Area}}</td><td>{{.Abiertos}}</td><td>{{.Vencidos}}</td><td>{{.Observados}}</td><td>{{.Iniciados}}</td></tr>{{end}}</tbody></table></div>{{end}}
+
+{{with $t.PorBarrio}}<h2>Por barrio</h2><div class="tabla"><table><thead><tr><th scope="col">Barrio o zona</th><th scope="col">Reclamos</th><th scope="col">Abiertos</th><th scope="col">Vencidos</th></tr></thead><tbody>
+{{range .}}<tr><td>{{.Barrio}}</td><td>{{.Total}}</td><td>{{.Abiertos}}</td><td>{{.Vencidos}}</td></tr>{{end}}</tbody></table></div>{{end}}
+
+{{with mapaCalor $t.Calor}}{{if .Celdas}}<h2>Mapa de calor</h2>
+<p class="ayuda">Cada cuadrado es una zona de unos 500 metros; más oscuro, más reclamos. Norte arriba. El detalle está en el CSV.</p>
+<div class="caja" style="overflow-x:auto"><svg role="img" aria-label="Mapa de calor de reclamos con ubicación" width="{{.Ancho}}" height="{{.Alto}}" viewBox="0 0 {{.Ancho}} {{.Alto}}">
+{{range .Celdas}}<rect x="{{.X}}" y="{{.Y}}" width="{{.Lado}}" height="{{.Lado}}" fill="#b91c1c" fill-opacity="{{.Opacidad}}"><title>{{.Cantidad}} reclamos cerca de {{.Lat}}, {{.Lon}}</title></rect>{{end}}
+</svg></div>{{end}}{{end}}
+
+{{with $t.Turnos}}<h2>Turnos y ausentismo</h2><div class="tabla"><table><thead><tr><th scope="col">Servicio</th><th scope="col">Turnos</th><th scope="col">Vinieron</th><th scope="col">No vinieron</th><th scope="col">Sin marcar</th><th scope="col">Cancelados</th><th scope="col">Ausentismo</th></tr></thead><tbody>
+{{range .}}<tr><td>{{.Servicio}}<br><span class="ayuda">{{.Area}}</span></td><td>{{.Turnos}}</td><td>{{.Presentes}}</td><td>{{.Ausentes}}</td><td>{{.SinMarcar}}</td><td>{{.Cancelados}}</td><td>{{if .PctAusentismo}}{{decimal .PctAusentismo}}%{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}
+
+{{with .Tasas}}<h2>Morosos</h2><form class="caja" method="get" action="/panel/morosos.csv">
+ <label for="tasa">Tasa</label><select id="tasa" name="tasa">{{range .}}<option value="{{.ID}}">{{.Nombre}}</option>{{end}}</select>
+ <p class="ayuda">El listado tiene datos personales: guardalo en un lugar seguro y no lo reenvíes.</p>
+ <button type="submit" class="secundario">Descargar CSV de morosos</button></form>{{end}}
+{{end}}{{end}}
+{{define "indicadores"}}<div class="tabla"><table><thead><tr><th scope="col">{{if .Cat}}Categoría{{else}}Área{{end}}</th><th scope="col">Ingresados</th><th scope="col">Resueltos</th><th scope="col">Mediana (días)</th><th scope="col">P90 (días)</th><th scope="col">% en plazo</th><th scope="col">Abiertos</th><th scope="col">Vencidos</th><th scope="col">Satisfacción</th></tr></thead><tbody>
+{{range .L}}<tr><td>{{if .Categoria}}{{.Categoria}}<br><span class="ayuda">{{.Area}}</span>{{else}}{{.Area}}{{end}}</td><td>{{.Ingresados}}</td><td>{{.Resueltos}}</td>
+<td>{{if .MedianaDias}}{{decimal .MedianaDias}}{{end}}</td><td>{{if .P90Dias}}{{decimal .P90Dias}}{{end}}</td><td>{{if .PctEnPlazo}}{{decimal .PctEnPlazo}}%{{end}}</td>
+<td>{{.Abiertos}}</td><td>{{if .Vencidos}}<span class="chip vencido">{{.Vencidos}}</span>{{else}}0{{end}}</td><td>{{if .Satisfaccion}}{{decimal .Satisfaccion}}{{end}}</td></tr>{{else}}<tr><td colspan="9">Sin datos en el período.</td></tr>{{end}}
+</tbody></table></div>{{end}}

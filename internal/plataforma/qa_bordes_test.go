@@ -537,21 +537,28 @@ func TestBorde_PanelEscapaHTML(t *testing.T) {
 	s, _ := Abrir(":memory:", sem.Municipio, "")
 	defer s.Cerrar()
 	s.Cargar(ctxb, sem)
-	s.CrearReclamo(ctxb, perfil.NuevoReclamo{Categoria: "xss", Descripcion: `<script>alert(3)</script>`,
+	rec, _ := s.CrearReclamo(ctxb, perfil.NuevoReclamo{Categoria: "xss", Descripcion: `<script>alert(3)</script>`,
 		Direccion: `</td><script>alert(4)</script>`, Vecino: vecina})
-	srv := httptest.NewServer(API(s, "k"))
-	defer srv.Close()
-	pedido, _ := http.NewRequest("GET", srv.URL+"/panel", nil)
-	pedido.Header.Set("X-Api-Key", "k")
-	r, err := http.DefaultClient.Do(pedido)
-	if err != nil || r.StatusCode != 200 {
-		t.Fatal(err, r.StatusCode)
+	usuarioDePrueba(t, s, "admin@muni.gob.ar", "", RolArea{Area: TodasLasAreas, Rol: RolAdministrador})
+	c := nuevoClienteHTTP(t, API(s, "k"))
+	if r := c.ingresarPanel("admin@muni.gob.ar", claveDePrueba); r.StatusCode != 303 {
+		t.Fatal("ingreso", r.StatusCode)
 	}
-	b, _ := io.ReadAll(r.Body)
-	r.Body.Close()
-	for _, malo := range []string{"<script>", "<img", "<svg"} {
-		if bytes.Contains(b, []byte(malo)) {
-			t.Errorf("el panel no escapó %s", malo)
+	// La clave de integración no abre el panel.
+	pedido, _ := http.NewRequest("GET", c.srv.URL+"/panel/bandeja", nil)
+	pedido.Header.Set("X-Api-Key", "k")
+	if r, err := http.DefaultClient.Do(pedido); err != nil || r.StatusCode != 401 {
+		t.Fatal("X-Api-Key en el panel", err)
+	}
+	for _, ruta := range []string{"/panel/bandeja", "/panel/reclamos/" + rec.Numero, "/panel/tablero", "/panel/nuevo-reclamo", "/panel/usuarios"} {
+		codigo, b := c.pagina(ruta)
+		if codigo != 200 {
+			t.Fatalf("%s: %d", ruta, codigo)
+		}
+		for _, malo := range []string{"<script>", "<img", "<svg onload"} {
+			if strings.Contains(b, malo) {
+				t.Errorf("%s no escapó %s", ruta, malo)
+			}
 		}
 	}
 }

@@ -1,0 +1,30 @@
+{{define "contenido"}}{{with .Datos}}{{$pg := .P}}{{$f := .F}}
+<h1>Auditoría</h1>
+<p class="ayuda">Registro de todo lo que hizo el personal, los tokens y los asistentes. No se puede modificar ni borrar: cada fila guarda la huella de la anterior. Los datos personales se ven enmascarados.</p>
+{{with .V}}<div class="aviso {{if .Integra}}ok{{else}}error{{end}}" role="status">{{if .Integra}}La cadena está íntegra ({{.Filas}} registros).{{else}}La cadena está rota{{if .RotaEn}} en el registro {{.RotaEn}}{{end}}.{{end}} {{.Detalle}}
+{{if .UltimoHash}}<br>Huella final (anotala fuera del sistema para detectar recortes): <code>{{.UltimoHash}}</code>{{end}}</div>{{end}}
+<form class="caja" method="get" action="/panel/auditoria">
+ <div class="fila">
+  <div><label for="entidad">Qué</label><select id="entidad" name="entidad"><option value="">Todo</option>{{range (lista "reclamo" "expediente" "orden" "turno" "aviso" "usuario" "token_servicio")}}<option{{if eq . $f.Entidad}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+  <div><label for="entidad_id">Número</label><input id="entidad_id" name="entidad_id" value="{{$f.EntidadID}}"></div>
+  <div><label for="actor">Quién</label><input id="actor" name="actor" value="{{$f.Actor}}" placeholder="Nombre o u12"></div>
+  <div><label for="accion">Acción</label><input id="accion" name="accion" value="{{$f.Accion}}"></div>
+  <div><label for="desde">Desde</label><input id="desde" name="desde" type="date" value="{{$f.Desde}}"></div>
+  <div><label for="hasta">Hasta</label><input id="hasta" name="hasta" type="date" value="{{$f.Hasta}}"></div>
+ </div>
+ <button type="submit">Buscar</button>
+ <button type="submit" name="verificar" value="1" class="secundario">Verificar la cadena completa</button>
+</form>
+<p>{{$pg.Total}} registros.</p>
+<div class="tabla"><table><thead><tr><th scope="col">Cuándo</th><th scope="col">Quién</th><th scope="col">Qué</th><th scope="col" class="ocultable">Antes</th><th scope="col" class="ocultable">Después</th></tr></thead><tbody>
+{{range $pg.Filas}}<tr><td>{{fecha .Fecha}}<br><span class="ayuda">#{{.ID}}</span></td>
+<td>{{.ActorNombre}}<br><span class="ayuda">{{.ActorID}} · {{.Canal}}{{if .IP}} · {{.IP}}{{end}}</span></td>
+<td>{{texto .Accion}}<br>{{.Entidad}} {{.EntidadID}}{{if .Area}}<br><span class="ayuda">{{.Area}}</span>{{end}}</td>
+<td class="ocultable"><span class="ayuda">{{.Antes}}</span></td><td class="ocultable"><span class="ayuda">{{.Despues}}</span></td></tr>{{else}}<tr><td colspan="5">Sin registros.</td></tr>{{end}}
+</tbody></table></div>
+{{if gt $pg.Paginas 1}}<div class="paginas">
+ {{if gt $pg.Pagina 1}}<a href="/panel/auditoria?{{.Consulta}}&amp;pagina={{resta $pg.Pagina 1}}">Más nuevos</a>{{end}}
+ <span>Página {{$pg.Pagina}} de {{$pg.Paginas}}</span>
+ {{if lt $pg.Pagina $pg.Paginas}}<a href="/panel/auditoria?{{.Consulta}}&amp;pagina={{suma $pg.Pagina 1}}">Más viejos</a>{{end}}
+</div>{{end}}
+{{end}}{{end}}

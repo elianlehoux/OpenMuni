@@ -1,0 +1,12 @@
+{{define "contenido"}}{{with .Datos.R}}
+<h1>Reclamo cargado: {{.Numero}}</h1>
+<div class="caja">
+ <p>Dale al vecino estos dos datos para que pueda seguirlo por la web, por teléfono o con el asistente:</p>
+ <p><b>Número:</b> {{.Numero}}</p>
+ {{if .ClaveSeguimiento}}<p><b>Clave de seguimiento:</b></p><p class="secreto">{{.ClaveSeguimiento}}</p>
+ <p class="ayuda">La clave se muestra solo esta vez y no queda guardada en claro. Si se pierde, el vecino puede seguir el reclamo con su DNI.</p>{{end}}
+ {{if .FechaEstimada}}<p><b>Fecha estimada de resolución:</b> {{dia .FechaEstimada}}</p>{{end}}
+ <p><b>Área:</b> {{.Area}}</p>
+ <a class="boton" href="/panel/reclamos/{{.Numero}}">Abrir la ficha</a> <a class="boton secundario" href="/panel/nuevo-reclamo">Cargar otro</a>
+</div>
+{{end}}{{end}}

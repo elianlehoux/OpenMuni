@@ -1,0 +1,19 @@
+{{define "contenido"}}{{with .Datos}}
+<h1>Mis órdenes</h1>
+{{range .Ordenes}}<div class="caja">
+ <h2>{{.Categoria}} · orden {{.ID}} {{if ne .Prioridad "normal"}}<span class="chip {{.Prioridad}}">{{.Prioridad}}</span>{{end}}</h2>
+ <p><b>Dónde:</b> {{if .Direccion}}{{.Direccion}}{{else}}sin dirección{{end}}{{if .Lat}} · <a href="https://www.openstreetmap.org/?mlat={{coord .Lat}}&amp;mlon={{coord .Lon}}#map=18/{{coord .Lat}}/{{coord .Lon}}" rel="noopener noreferrer">abrir en el mapa</a>{{end}}</p>
+ {{if .Descripcion}}<p><b>Qué dijo el vecino:</b> {{.Descripcion}}</p>{{end}}
+ {{if .Notas}}<p><b>Indicaciones:</b> {{.Notas}}</p>{{end}}
+ <p class="ayuda">Reclamo {{.Reclamo}} · creada {{fecha .Creada}}</p>
+ {{if eq .Estado "abierta"}}<form method="post" action="/panel/ordenes/{{.ID}}/cerrar">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="desde" value="cuadrilla">
+  <fieldset><legend>¿Cómo terminó?</legend>
+   <label><input type="radio" name="resultado" value="realizada" required> Trabajo hecho</label>
+   <label><input type="radio" name="resultado" value="no_realizada"> No se pudo hacer</label></fieldset>
+  <label for="notas-{{.ID}}">Qué se hizo o por qué no se pudo</label><textarea id="notas-{{.ID}}" name="notas" maxlength="2000"></textarea>
+  <label for="foto-{{.ID}}">Enlace a la foto (opcional)</label><input id="foto-{{.ID}}" name="foto" type="url" placeholder="https://">
+  <button type="submit">Cerrar orden</button>
+ </form>{{else}}<p><span class="chip en_plazo">Cerrada {{fecha .Cerrada}}</span> {{texto .Resultado}}{{if .Foto}} · <a href="{{.Foto}}" rel="noopener noreferrer">foto</a>{{end}}</p>{{end}}
+</div>{{else}}<p class="caja">No tenés órdenes abiertas. ¡Buen trabajo!</p>{{end}}
+{{end}}{{end}}

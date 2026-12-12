@@ -1,0 +1,57 @@
+{{define "contenido"}}{{$b := .Datos.B}}{{$f := .Datos.F}}
+<h1>Bandeja</h1>
+{{with .Datos.Resumen}}<div class="kpis" aria-label="Resumen por área">
+{{range .}}<a class="kpi" href="/panel/bandeja?area={{.Area}}" style="text-decoration:none;color:inherit">
+ <span>{{.Area}}</span><b>{{.Abiertos}}</b>
+ <span class="chip vencido">{{.Vencidos}} vencidos</span> <span class="chip por_vencer">{{.PorVencer}} pronto</span>
+ {{if .SinResponsable}}<span class="ayuda">{{.SinResponsable}} sin responsable</span>{{end}}</a>{{end}}
+</div>{{end}}
+
+<details class="caja"{{if or $f.Tipo $f.Area $f.Estado $f.Prioridad $f.Plazo $f.Responsable $f.Texto}} open{{end}}>
+<summary>Filtrar</summary>
+<form method="get" action="/panel/bandeja">
+<div class="fila">
+ <div><label for="texto">Buscar</label><input id="texto" name="texto" value="{{$f.Texto}}" placeholder="Número, calle o palabra"></div>
+ <div><label for="tipo">Tipo</label><select id="tipo" name="tipo"><option value="">Reclamos y expedientes</option>
+  <option value="reclamo"{{if eq $f.Tipo "reclamo"}} selected{{end}}>Reclamos</option>
+  <option value="expediente"{{if eq $f.Tipo "expediente"}} selected{{end}}>Expedientes</option></select></div>
+ <div><label for="area">Área</label><select id="area" name="area"><option value="">Todas mis áreas</option>
+  {{range $b.Areas}}<option{{if eq . $f.Area}} selected{{end}}>{{.}}</option>{{end}}
+  {{if not $b.Areas}}{{range $.Datos.Resumen}}<option{{if eq .Area $f.Area}} selected{{end}}>{{.Area}}</option>{{end}}{{end}}</select></div>
+ <div><label for="plazo">Plazo</label><select id="plazo" name="plazo"><option value="">Cualquiera</option>
+  {{range $v := (lista "vencido" "por_vencer" "en_plazo" "sin_plazo" "esperando_vecino")}}<option value="{{$v}}"{{if eq $v $f.Plazo}} selected{{end}}>{{plazo $v}}</option>{{end}}</select></div>
+ <div><label for="prioridad">Prioridad</label><select id="prioridad" name="prioridad"><option value="">Cualquiera</option>
+  {{range prioridades}}<option{{if eq . $f.Prioridad}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+ <div><label for="responsable">Responsable</label><select id="responsable" name="responsable"><option value="">Cualquiera</option>
+  <option value="mios"{{if eq $f.Responsable "mios"}} selected{{end}}>Míos</option>
+  <option value="sin_asignar"{{if eq $f.Responsable "sin_asignar"}} selected{{end}}>Sin asignar</option></select></div>
+ <div><label for="estado">Estado</label><input id="estado" name="estado" value="{{$f.Estado}}" placeholder="por ejemplo recibido"></div>
+ <div><label><input type="checkbox" name="cerrados" value="1"{{if $f.Cerrados}} checked{{end}}> Incluir cerrados</label></div>
+</div>
+<button type="submit">Aplicar</button> <a class="boton secundario" href="/panel/bandeja">Limpiar</a>
+</form>
+</details>
+
+<p>{{$b.Total}} casos · <span class="chip vencido">{{$b.Vencidos}} vencidos</span> <span class="chip por_vencer">{{$b.PorVencer}} vencen en 2 días o menos</span>
+{{if .Datos.PuedeExportar}} · <a href="/panel/bandeja.csv?{{.Datos.Consulta}}">Descargar CSV</a>{{end}}</p>
+
+<div class="tabla"><table>
+<caption class="saltar">Casos ordenados por vencimiento</caption>
+<thead><tr><th scope="col">Número</th><th scope="col">Qué</th><th scope="col" class="ocultable">Área</th><th scope="col">Estado</th><th scope="col">Plazo</th><th scope="col" class="ocultable">Responsable</th></tr></thead>
+<tbody>
+{{range $b.Items}}<tr>
+ <td><a href="/panel/{{if eq .Tipo "reclamo"}}reclamos{{else}}expedientes{{end}}/{{.Numero}}">{{.Numero}}</a>
+  {{if ne .Prioridad "normal"}}<br><span class="chip {{.Prioridad}}">{{.Prioridad}}</span>{{end}}</td>
+ <td>{{.Titulo}}{{if .Lugar}}<br><span class="ayuda">{{.Lugar}}</span>{{end}}{{if .PasePendiente}}<br><span class="chip">Pase a {{.PasePendiente}}</span>{{end}}</td>
+ <td class="ocultable">{{.Area}}</td>
+ <td>{{texto .Estado}}{{if .Canal}}<br><span class="ayuda">{{texto .Canal}}</span>{{end}}</td>
+ <td><span class="chip {{.Plazo}}">{{plazo .Plazo}}</span>{{if .Vence}}<br><span class="ayuda">{{dia .Vence}}{{if .DiasRestantes}} ({{entero .DiasRestantes}} d){{end}}</span>{{end}}</td>
+ <td class="ocultable">{{if .Responsable}}{{.Responsable}}{{else}}<span class="ayuda">Sin asignar</span>{{end}}</td>
+</tr>{{else}}<tr><td colspan="6">No hay casos con estos filtros.</td></tr>{{end}}
+</tbody></table></div>
+{{if gt $b.Paginas 1}}<div class="paginas">
+ {{if gt $b.Pagina 1}}<a href="/panel/bandeja?{{.Datos.Consulta}}&amp;pagina={{resta $b.Pagina 1}}">Anterior</a>{{end}}
+ <span>Página {{$b.Pagina}} de {{$b.Paginas}}</span>
+ {{if lt $b.Pagina $b.Paginas}}<a href="/panel/bandeja?{{.Datos.Consulta}}&amp;pagina={{suma $b.Pagina 1}}">Siguiente</a>{{end}}
+</div>{{end}}
+{{end}}

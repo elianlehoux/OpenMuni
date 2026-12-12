@@ -1,0 +1,13 @@
+{{define "contenido"}}
+<form class="caja" method="post" action="/panel/sesion" style="max-width:380px;margin:30px auto">
+ <h1>Panel de gestión</h1>
+ {{if .Datos.SinUsuarios}}<p class="ayuda">Todavía no hay usuarios. Quien instala OpenMuni crea el primer administrador con
+ <code>openmuni-plataforma -crear-admin</code>.</p>{{end}}
+ <label for="email">Email institucional</label>
+ <input id="email" name="email" type="email" autocomplete="username" required autofocus>
+ <label for="clave">Contraseña</label>
+ <input id="clave" name="clave" type="password" autocomplete="current-password" required>
+ <button type="submit">Ingresar</button>
+ <p class="ayuda">¿Te olvidaste la contraseña? Pedile a quien administra OpenMuni en el municipio que te dé una temporal.</p>
+</form>
+{{end}}

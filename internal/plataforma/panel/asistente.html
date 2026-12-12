@@ -1,0 +1,22 @@
+{{define "contenido"}}{{with .Datos}}
+<h1>Asistente de IA</h1>
+<div class="caja">
+ <p>Podés conectar un asistente de IA (por ejemplo, Claude) al servidor MCP de gestión. El asistente actúa con <b>tus mismos permisos</b>:
+ ve tu bandeja, prepara cambios y te los muestra antes de hacerlos; cada cambio pide una confirmación explícita y queda en la auditoría a tu nombre.</p>
+ <p><b>Dirección del servidor MCP:</b> <code>{{.URL}}</code></p>
+ <p class="ayuda">El asistente nunca borra, nunca ve datos personales completos y nunca paga ni firma por un vecino. Si dejás de usarlo, revocá el acceso.</p>
+</div>
+<form class="caja" method="post" action="/panel/asistente">
+ <h2>Conectar un asistente</h2><input type="hidden" name="csrf" value="{{$.CSRF}}">
+ <div class="fila">
+  <div><label for="nombre">Nombre para reconocerlo</label><input id="nombre" name="nombre" required maxlength="60" placeholder="Claude en mi compu"></div>
+  <div><label for="dias">Vence en días (hasta 90)</label><input id="dias" name="dias" type="number" min="1" max="90" value="30"></div>
+ </div>
+ <button type="submit">Crear acceso</button>
+</form>
+<h2>Accesos vigentes</h2>
+<div class="tabla"><table><thead><tr><th scope="col">Nombre</th><th scope="col">Creado</th><th scope="col">Vence</th><th scope="col">Último uso</th><th scope="col"></th></tr></thead><tbody>
+{{range .Accesos}}<tr><td>{{.Nombre}}</td><td>{{fecha .Creada}}</td><td>{{fecha .Vence}}</td><td>{{if .Ultimo}}{{fecha .Ultimo}}{{else}}Nunca{{end}}</td>
+<td><form method="post" action="/panel/asistente/{{.ID}}/revocar"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" class="peligro">Revocar</button></form></td></tr>{{else}}<tr><td colspan="5">No tenés asistentes conectados.</td></tr>{{end}}
+</tbody></table></div>
+{{end}}{{end}}

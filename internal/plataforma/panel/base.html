@@ -1,0 +1,71 @@
+{{define "base"}}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Titulo}} · OpenMuni · {{.Muni}}</title>
+<style>
+:root{--azul:#1d4ed8;--texto:#1d2430;--suave:#5b6474;--borde:#d9dde4;--fondo:#f6f7f9;--rojo:#b91c1c;--verde:#166534;--ambar:#92400e}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;background:var(--fondo);color:var(--texto);font-size:16px;line-height:1.45}
+a{color:var(--azul)}
+a:focus,button:focus,input:focus,select:focus,textarea:focus,summary:focus{outline:3px solid #f59e0b;outline-offset:2px}
+.saltar{position:absolute;left:-9999px}.saltar:focus{left:8px;top:8px;background:#fff;padding:8px;z-index:9}
+header{background:var(--azul);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+header .marca{font-weight:600}
+header .quien{font-size:14px;opacity:.9}
+header form{display:inline}
+header button{background:#ffffff22;color:#fff;border:1px solid #ffffff66;border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer}
+nav{background:#fff;border-bottom:1px solid var(--borde);overflow-x:auto;white-space:nowrap}
+nav a{display:inline-block;padding:10px 12px;text-decoration:none;color:var(--texto);font-size:15px}
+nav a[aria-current=page]{border-bottom:3px solid var(--azul);font-weight:600}
+main{padding:16px;max-width:1150px;margin:auto}
+h1{font-size:22px;margin:4px 0 12px}h2{font-size:18px;margin:20px 0 8px}
+.caja{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:14px;margin:12px 0}
+.aviso{border-radius:8px;padding:10px 12px;margin:10px 0}
+.aviso.error{background:#fef2f2;color:var(--rojo);border:1px solid #fecaca}
+.aviso.ok{background:#f0fdf4;color:var(--verde);border:1px solid #bbf7d0}
+.tabla{overflow-x:auto;background:#fff;border:1px solid var(--borde);border-radius:10px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 10px;border-bottom:1px solid #eef0f3;text-align:left;font-size:14px;vertical-align:top}
+th{background:#eef2ff;font-weight:600}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;background:#e5e7eb;white-space:nowrap}
+.vencido{background:#fecaca;color:#7f1d1d}.por_vencer{background:#fde68a;color:#78350f}.en_plazo{background:#dcfce7;color:#14532d}
+.esperando_vecino{background:#e0e7ff}.urgente{background:#b91c1c;color:#fff}.alta{background:#fed7aa}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font-size:24px}
+label{display:block;font-size:14px;font-weight:600;margin:8px 0 3px}
+input,select,textarea{font:inherit;width:100%;padding:8px;border:1px solid #b8bfcc;border-radius:6px;background:#fff}
+textarea{min-height:80px}
+input[type=checkbox],input[type=radio]{width:auto}
+.fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+button,.boton{font:inherit;background:var(--azul);color:#fff;border:0;border-radius:6px;padding:9px 14px;cursor:pointer;text-decoration:none;display:inline-block;margin-top:8px}
+button.secundario,.boton.secundario{background:#fff;color:var(--azul);border:1px solid var(--azul)}
+button.peligro{background:var(--rojo)}
+.ayuda{color:var(--suave);font-size:13px;margin:2px 0}
+.historial li{margin:4px 0}
+.nota{background:#fffbeb;border-left:4px solid #f59e0b;padding:8px 10px;margin:6px 0}
+.publico{background:#eff6ff;border-left:4px solid var(--azul);padding:8px 10px;margin:6px 0}
+details{margin:8px 0}summary{cursor:pointer;font-weight:600}
+.paginas{display:flex;gap:10px;align-items:center;margin:10px 0}
+.secreto{font-family:ui-monospace,monospace;background:#111827;color:#f9fafb;padding:10px;border-radius:8px;word-break:break-all}
+@media (max-width:640px){th,td{padding:6px}.ocultable{display:none}main{padding:10px}}
+</style>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<header>
+ <span class="marca">OpenMuni · {{.Muni}}</span>
+ {{if .Actor.Nombre}}<span class="quien">{{.Actor.Nombre}}
+  <form method="post" action="/panel/salir"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Salir</button></form></span>{{end}}
+</header>
+{{if .Nav}}<nav aria-label="Secciones">{{$act := .Activo}}{{range .Nav}}<a href="{{.Ruta}}"{{if eq .Ruta $act}} aria-current="page"{{end}}>{{.Texto}}</a>{{end}}</nav>{{end}}
+<main id="contenido">
+{{if .Error}}<div class="aviso error" role="alert">{{.Error}}</div>{{end}}
+{{if .OK}}<div class="aviso ok" role="status">{{.OK}}</div>{{end}}
+{{template "contenido" .}}
+</main>
+</body>
+</html>{{end}}

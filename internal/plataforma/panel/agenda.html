@@ -1,0 +1,27 @@
+{{define "contenido"}}{{with .Datos}}{{$d := .}}
+<h1>Agenda del día</h1>
+<form class="caja" method="get" action="/panel/agenda">
+ <div class="fila">
+  <div><label for="servicio">Servicio</label><select id="servicio" name="servicio">{{range .Servicios}}<option value="{{.ID}}"{{if eq .ID $d.Servicio}} selected{{end}}>{{.Nombre}}</option>{{end}}</select></div>
+  <div><label for="fecha">Día</label><input id="fecha" name="fecha" type="date" value="{{.Fecha}}"></div>
+ </div>
+ <button type="submit">Ver</button>
+ {{if .PuedeExportar}}<a class="boton secundario" href="/panel/agenda.csv?servicio={{.Servicio}}&amp;fecha={{.Fecha}}">Descargar CSV</a>{{end}}
+</form>
+<div class="tabla"><table>
+<thead><tr><th scope="col">Hora</th><th scope="col">Vecino</th><th scope="col">Estado</th><th scope="col">Asistencia</th></tr></thead>
+<tbody>
+{{range .Turnos}}<tr>
+ <td>{{.Hora}}<br><span class="ayuda">{{.Codigo}}</span></td>
+ <td>{{.Nombre}}{{if .DNI}}<br><span class="ayuda">DNI {{.DNI}}</span>{{end}}{{if .Para}}<br><span class="ayuda">Para: {{.Para}}</span>{{end}}{{if .Accesibilidad}}<br><span class="chip">{{.Accesibilidad}}</span>{{end}}</td>
+ <td>{{texto .Estado}}</td>
+ <td>{{if .Asistencia}}{{texto .Asistencia}}{{end}}
+  {{if and $d.Marcar (eq .Estado "reservado")}}<form method="post" action="/panel/agenda/asistencia">
+   <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="codigo" value="{{.Codigo}}">
+   <input type="hidden" name="servicio" value="{{$d.Servicio}}"><input type="hidden" name="fecha" value="{{$d.Fecha}}">
+   <label class="saltar" for="as-{{.Codigo}}">Asistencia de {{.Nombre}}</label>
+   <select id="as-{{.Codigo}}" name="asistencia"><option value="presente"{{if eq .Asistencia "presente"}} selected{{end}}>Vino</option><option value="atendido"{{if eq .Asistencia "atendido"}} selected{{end}}>Atendido</option><option value="ausente"{{if eq .Asistencia "ausente"}} selected{{end}}>No vino</option></select>
+   <button type="submit" class="secundario">Marcar</button></form>{{end}}</td>
+</tr>{{else}}<tr><td colspan="4">No hay turnos para ese día.</td></tr>{{end}}
+</tbody></table></div>
+{{end}}{{end}}

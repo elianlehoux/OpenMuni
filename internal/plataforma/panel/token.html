@@ -1,0 +1,11 @@
+{{define "contenido"}}{{with .Datos}}
+<h1>{{if eq .Tipo "asistente"}}Acceso para el asistente{{else}}Token de integración{{end}}: {{.Nombre}}</h1>
+<div class="caja">
+ <p>Copialo ahora: <b>no se vuelve a mostrar</b> y no queda guardado en claro.</p>
+ <p class="secreto">{{.Token}}</p>
+ {{if eq .Tipo "asistente"}}<p>En tu asistente, agregá el servidor MCP <code>{{.URL}}</code> con el encabezado <code>Authorization: Bearer</code> y este token.{{if .Vence}} Vence el {{fecha .Vence}}.{{end}}</p>
+ {{else}}<p>La integración lo manda en el encabezado <code>Authorization: Bearer</code> (o <code>X-Api-Key</code>).</p>{{end}}
+ <p class="ayuda">Si se filtra, revocalo enseguida y creá otro.</p>
+ <a class="boton" href="{{.Volver}}">Listo, ya lo copié</a>
+</div>
+{{end}}{{end}}

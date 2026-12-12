@@ -14,9 +14,10 @@ import (
 )
 
 type clienteHTTP struct {
-	t   *testing.T
-	srv *httptest.Server
-	c   *http.Client
+	t      *testing.T
+	srv    *httptest.Server
+	c      *http.Client
+	ultimo string // cuerpo de la última respuesta a un formulario
 }
 
 func nuevoClienteHTTP(t *testing.T, h http.Handler) *clienteHTTP {
@@ -287,6 +288,7 @@ func TestGestion_APIConClave(t *testing.T) {
 
 func TestPanel_SesionPorFormulario(t *testing.T) {
 	s := nuevaPrueba(t)
+	usuarioDePrueba(t, s, "jefa@municipio.gob.ar", "", RolArea{Area: TodasLasAreas, Rol: RolAdministrador})
 	c := nuevoClienteHTTP(t, API(s, "secreta"))
 	res := c.pedir("GET", "/panel", "", nil, nil)
 	if res.StatusCode != 401 {
@@ -295,26 +297,17 @@ func TestPanel_SesionPorFormulario(t *testing.T) {
 	if res := c.pedir("GET", "/panel?clave=secreta", "", nil, nil); res.StatusCode != 401 {
 		t.Fatalf("la clave en la URL no tiene que abrir el panel: %d", res.StatusCode)
 	}
-	form := func(clave string, cab map[string]string) *http.Response {
-		req, _ := http.NewRequest("POST", c.srv.URL+"/panel/sesion", strings.NewReader(url.Values{"clave": {clave}}.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		for k, v := range cab {
-			req.Header.Set(k, v)
-		}
-		r, err := c.c.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		r.Body.Close()
-		return r
-	}
-	if r := form("mala", nil); r.StatusCode != 401 {
+	if r := c.ingresarPanel("jefa@municipio.gob.ar", "mala clave de prueba"); r.StatusCode != 401 {
 		t.Fatalf("clave equivocada: %d", r.StatusCode)
 	}
-	if r := form("secreta", map[string]string{"Sec-Fetch-Site": "cross-site"}); r.StatusCode != 403 {
+	if r := c.ingresarPanel("", "secreta"); r.StatusCode != 401 {
+		t.Fatalf("la clave de integración no abre el panel: %d", r.StatusCode)
+	}
+	if r := c.formulario("/panel/sesion", url.Values{"email": {"jefa@municipio.gob.ar"}, "clave": {claveDePrueba}},
+		map[string]string{"Sec-Fetch-Site": "cross-site"}); r.StatusCode != 403 {
 		t.Fatalf("ingreso desde otro sitio: %d", r.StatusCode)
 	}
-	r := form("secreta", nil)
+	r := c.ingresarPanel("jefa@municipio.gob.ar", claveDePrueba)
 	if r.StatusCode != 303 {
 		t.Fatalf("ingreso: %d", r.StatusCode)
 	}
@@ -327,13 +320,16 @@ func TestPanel_SesionPorFormulario(t *testing.T) {
 	if ck == nil || !ck.HttpOnly || ck.SameSite != http.SameSiteStrictMode || strings.Contains(r.Header.Get("Location"), "clave") {
 		t.Fatalf("cookie de sesión: %+v", ck)
 	}
-	if res := c.pedir("GET", "/panel", "", nil, nil); res.StatusCode != 200 {
+	if res := c.pedir("GET", "/panel/bandeja", "", nil, nil); res.StatusCode != 200 {
 		t.Fatalf("panel con sesión: %d", res.StatusCode)
 	}
 	if res := c.pedir("GET", "/api/gestion/tablero", "", nil, nil); res.StatusCode != 200 {
 		t.Fatalf("la sesión no sirve para la API de gestión: %d", res.StatusCode)
 	}
-	c.pedir("POST", "/panel/salir", "", map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, nil)
+	if r := c.formulario("/panel/salir", url.Values{}, nil); r.StatusCode != 403 {
+		t.Fatalf("salir sin token CSRF: %d", r.StatusCode)
+	}
+	c.formulario("/panel/salir", url.Values{"csrf": {c.csrf("/panel/bandeja")}}, nil)
 	if res := c.pedir("GET", "/panel", "", nil, nil); res.StatusCode != 401 {
 		t.Fatalf("la sesión sigue abierta después de salir: %d", res.StatusCode)
 	}

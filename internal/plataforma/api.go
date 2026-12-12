@@ -15,7 +15,10 @@ import (
 // Config ajusta el servidor HTTP de la plataforma. Los valores cero toman
 // los valores por defecto.
 type Config struct {
-	// ClaveGestion habilita la API de gestión y el panel. Vacía: cerrados.
+	// ClaveGestion es la clave compartida de la primera versión para
+	// integraciones (header X-Api-Key): actúa como un token de servicio con
+	// los permisos operativos en todas las áreas. Vacía: deshabilitada. El
+	// personal entra con usuario y contraseña (ver usuarios.go).
 	ClaveGestion string
 	// ClaveConfirmacion firma los tokens de confirmación del servidor MCP.
 	// Las réplicas que atienden el mismo /mcp tienen que compartirla.
@@ -34,6 +37,10 @@ type Config struct {
 	MaxCuerpo int64
 	// Registro de errores internos. Por defecto slog.Default().
 	Registro *slog.Logger
+	// MCPGestion es el servidor MCP para el personal (paquete gestionmcp).
+	// Si no es nil se monta en /mcp/gestion, con el actor del token
+	// (servicio o acceso de asistente) en el contexto de cada pedido.
+	MCPGestion http.Handler
 }
 
 // Valores por defecto de Config.
@@ -54,9 +61,10 @@ func API(s *Store, claveGestion string) http.Handler {
 //
 //	/mcp             servidor MCP (perfil municipal) para asistentes y el router
 //	/api/v1/...      API pública REST para la web o la app del vecino
-//	/api/gestion/... API interna para empleados (header X-Api-Key o sesión)
+//	/api/gestion/... API interna para empleados (token de servicio, acceso de asistente o sesión)
+//	/mcp/gestion     servidor MCP para el personal (si Config.MCPGestion)
 //	/ical/recoleccion calendario de recolección por zona o barrio
-//	/panel           tablero HTML para empleados (ingreso por formulario)
+//	/panel           panel web del personal (usuario y contraseña, roles por área)
 //	/salud           chequeo de vida
 //
 // Los errores salen como JSON {error, codigo, campo, que_hacer} con el
@@ -79,7 +87,7 @@ func APICon(s *Store, cfg Config) http.Handler {
 		lim = nuevoLimitador(cfg.Tasa, cfg.Rafaga)
 	}
 	a := &api{s: s, log: cfg.Registro}
-	acc := &acceso{clave: cfg.ClaveGestion, ses: nuevasSesiones(), segura: cfg.CookieSegura, proxy: cfg.ConfiarProxy,
+	acc := &acceso{s: s, clave: cfg.ClaveGestion, segura: cfg.CookieSegura, proxy: cfg.ConfiarProxy,
 		limite: nuevoLimitador(0.2, 5), log: cfg.Registro, cruzado: http.NewCrossOriginProtection()}
 
 	m := http.NewServeMux()
@@ -102,15 +110,20 @@ func APICon(s *Store, cfg Config) http.Handler {
 	a.rutasGestion(g)
 	a.rutasGestionServicios(g)
 	a.rutasGestionModulos(g)
+	acc.porCaso = a.porCaso
 	m.Handle("/api/gestion/", conCuerpoMaximo(cfg.MaxCuerpo, acc.exigir(g)))
-	acc.rutasPanel(m, s)
+	acc.rutasPanel(m)
+	if cfg.MCPGestion != nil {
+		m.Handle("/mcp/gestion", conLimite(lim, cfg.ConfiarProxy, conCuerpoMaximo(maxCuerpoMCP, acc.conActorMCP(cfg.MCPGestion))))
+	}
 	a.rutasPaginasModulos(m, lim, cfg.ConfiarProxy)
 	return conCabecerasSeguras(m)
 }
 
 type api struct {
-	s   *Store
-	log *slog.Logger
+	s       *Store
+	log     *slog.Logger
+	porCaso map[string]bool // rutas de gestión con permiso por caso
 }
 
 func (a *api) rutasPublicas(m *http.ServeMux) {
@@ -222,100 +235,6 @@ func (a *api) rutasPublicas(m *http.ServeMux) {
 	m.HandleFunc("/api/v1/", rutaInexistente)
 }
 
-func (a *api) rutasGestion(m *http.ServeMux) {
-	s := a.s
-	m.HandleFunc("GET /api/gestion/tablero", func(w http.ResponseWriter, r *http.Request) {
-		t, err := s.ArmarTablero(r.Context())
-		a.responder(w, r, http.StatusOK, t, err)
-	})
-	m.HandleFunc("GET /api/gestion/reclamos", func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		l, err := s.ListarReclamos(r.Context(), q.Get("estado"), q.Get("area"))
-		a.responder(w, r, http.StatusOK, l, err)
-	})
-	m.HandleFunc("GET /api/gestion/reclamos/{numero}", func(w http.ResponseWriter, r *http.Request) {
-		rec, err := s.ReclamoInterno(r.Context(), r.PathValue("numero"))
-		a.responder(w, r, http.StatusOK, rec, err)
-	})
-	m.HandleFunc("POST /api/gestion/reclamos/{numero}/estado", func(w http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Estado  string `json:"estado"`
-			Oficina string `json:"oficina"`
-			Detalle string `json:"detalle"`
-		}
-		if !a.leer(w, r, &in) {
-			return
-		}
-		rec, err := s.CambiarEstadoReclamo(r.Context(), r.PathValue("numero"), in.Estado, in.Oficina, in.Detalle)
-		a.responder(w, r, http.StatusOK, rec, err)
-	})
-	m.HandleFunc("GET /api/gestion/ordenes", func(w http.ResponseWriter, r *http.Request) {
-		l, err := s.ListarOrdenes(r.Context(), r.URL.Query().Get("reclamo"))
-		a.responder(w, r, http.StatusOK, l, err)
-	})
-	m.HandleFunc("POST /api/gestion/ordenes", func(w http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Reclamo   string `json:"reclamo"`
-			Cuadrilla string `json:"cuadrilla"`
-			Notas     string `json:"notas"`
-		}
-		if !a.leer(w, r, &in) {
-			return
-		}
-		o, err := s.CrearOrden(r.Context(), in.Reclamo, in.Cuadrilla, in.Notas)
-		a.responder(w, r, http.StatusCreated, o, err)
-	})
-	m.HandleFunc("POST /api/gestion/ordenes/{id}/reasignar", func(w http.ResponseWriter, r *http.Request) {
-		id, err := idOrden(r.PathValue("id"))
-		if err != nil {
-			a.responder(w, r, 0, nil, err)
-			return
-		}
-		var in struct {
-			Cuadrilla string `json:"cuadrilla"`
-			Motivo    string `json:"motivo"`
-		}
-		if !a.leer(w, r, &in) {
-			return
-		}
-		o, err := s.ReasignarOrden(r.Context(), id, in.Cuadrilla, in.Motivo)
-		a.responder(w, r, http.StatusOK, o, err)
-	})
-	m.HandleFunc("POST /api/gestion/ordenes/{id}/cerrar", func(w http.ResponseWriter, r *http.Request) {
-		id, err := idOrden(r.PathValue("id"))
-		if err != nil {
-			a.responder(w, r, 0, nil, err)
-			return
-		}
-		var in struct {
-			Resultado string `json:"resultado"`
-			Notas     string `json:"notas"`
-		}
-		if !a.leer(w, r, &in) {
-			return
-		}
-		o, err := s.CerrarOrden(r.Context(), id, in.Resultado, in.Notas)
-		a.responder(w, r, http.StatusOK, o, err)
-	})
-	m.HandleFunc("POST /api/gestion/expedientes/{numero}/movimientos", func(w http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Area    string `json:"area"`
-			Estado  string `json:"estado"`
-			Detalle string `json:"detalle"`
-		}
-		if !a.leer(w, r, &in) {
-			return
-		}
-		err := s.MoverExpediente(r.Context(), r.PathValue("numero"), in.Area, in.Estado, in.Detalle)
-		a.responder(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
-	})
-	m.HandleFunc("GET /api/gestion/turnos/{servicio}/{fecha}", func(w http.ResponseWriter, r *http.Request) {
-		l, err := s.AgendaDelDia(r.Context(), r.PathValue("servicio"), r.PathValue("fecha"))
-		a.responder(w, r, http.StatusOK, l, err)
-	})
-	m.HandleFunc("/api/gestion/", rutaInexistente)
-}
-
 func rutaInexistente(w http.ResponseWriter, _ *http.Request) {
 	escribirJSON(w, http.StatusNotFound, cuerpoError{Error: "no existe esa ruta", Codigo: "ruta_inexistente",
 		QueHacer: "Revisá la ruta y el método."})
@@ -397,6 +316,7 @@ var queHacerPorTipo = map[dominio.Tipo]string{
 	dominio.Regla:        "El pedido no cumple una regla del organismo: corregilo según el mensaje.",
 	dominio.Limite:       "Esperá unos minutos antes de volver a intentar.",
 	dominio.NoSoportado:  "Este organismo no ofrece esta función por este canal.",
+	dominio.Prohibido:    "Tu usuario no tiene permiso para esto; pedíselo a quien administra OpenMuni en el municipio.",
 }
 
 func escribirJSON(w http.ResponseWriter, codigo int, v any) {

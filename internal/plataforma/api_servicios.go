@@ -154,29 +154,28 @@ func (a *api) rutasGestionServicios(m *http.ServeMux) {
 		a.responder(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 	})
 	// Reclamos: unir un duplicado al principal.
-	m.HandleFunc("POST /api/gestion/reclamos/{numero}/unir", func(w http.ResponseWriter, r *http.Request) {
+	a.gestion(m, "POST /api/gestion/reclamos/{numero}/unir", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Duplicado string `json:"duplicado"`
-			Oficina   string `json:"oficina"`
 		}
 		if !a.leer(w, r, &in) {
 			return
 		}
-		rec, err := s.UnirReclamos(r.Context(), r.PathValue("numero"), in.Duplicado, in.Oficina)
+		rec, err := s.UnirReclamosComo(r.Context(), actor(r), r.PathValue("numero"), in.Duplicado)
 		a.responder(w, r, http.StatusOK, rec, err)
 	})
 	// Turnos: asistencia y bloqueo de franjas (con reprogramación masiva).
-	m.HandleFunc("POST /api/gestion/turnos/{codigo}/asistencia", func(w http.ResponseWriter, r *http.Request) {
+	a.gestion(m, "POST /api/gestion/turnos/{codigo}/asistencia", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Asistencia string `json:"asistencia"`
 		}
 		if !a.leer(w, r, &in) {
 			return
 		}
-		t, err := s.MarcarAsistencia(r.Context(), r.PathValue("codigo"), in.Asistencia)
+		t, err := s.MarcarAsistenciaComo(r.Context(), actor(r), r.PathValue("codigo"), in.Asistencia)
 		a.responder(w, r, http.StatusOK, t, err)
 	})
-	m.HandleFunc("POST /api/gestion/bloqueos", func(w http.ResponseWriter, r *http.Request) {
+	a.gestion(m, "POST /api/gestion/bloqueos", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Servicio    string `json:"servicio"`
 			Desde       string `json:"desde"`
@@ -187,28 +186,27 @@ func (a *api) rutasGestionServicios(m *http.ServeMux) {
 		if !a.leer(w, r, &in) {
 			return
 		}
-		res, err := s.BloquearFranja(r.Context(), in.Servicio, in.Desde, in.Hasta, in.Motivo, in.Reprogramar)
+		res, err := s.BloquearFranjaComo(r.Context(), actor(r), in.Servicio, in.Desde, in.Hasta, in.Motivo, in.Reprogramar)
 		a.responder(w, r, http.StatusCreated, res, err)
 	})
 	// Expedientes: ver, cambiar de estado (observar, aprobar, rechazar...),
 	// pase a otra área y recepción del pase.
-	m.HandleFunc("GET /api/gestion/expedientes/{numero}", func(w http.ResponseWriter, r *http.Request) {
-		e, err := s.ExpedienteInterno(r.Context(), r.PathValue("numero"))
+	a.gestion(m, "GET /api/gestion/expedientes/{numero}", func(w http.ResponseWriter, r *http.Request) {
+		e, err := s.VerExpediente(r.Context(), actor(r), r.PathValue("numero"))
 		a.responder(w, r, http.StatusOK, e, err)
 	})
-	m.HandleFunc("POST /api/gestion/expedientes/{numero}/estado", func(w http.ResponseWriter, r *http.Request) {
+	a.gestion(m, "POST /api/gestion/expedientes/{numero}/estado", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Estado  string `json:"estado"`
-			Oficina string `json:"oficina"`
 			Detalle string `json:"detalle"`
 		}
 		if !a.leer(w, r, &in) {
 			return
 		}
-		e, err := s.CambiarEstadoExpediente(r.Context(), r.PathValue("numero"), in.Estado, in.Oficina, in.Detalle)
+		e, err := s.CambiarEstadoExpedienteComo(r.Context(), actor(r), r.PathValue("numero"), in.Estado, in.Detalle)
 		a.responder(w, r, http.StatusOK, e, err)
 	})
-	m.HandleFunc("POST /api/gestion/expedientes/{numero}/pase", func(w http.ResponseWriter, r *http.Request) {
+	a.gestion(m, "POST /api/gestion/expedientes/{numero}/pase", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Hacia   string `json:"hacia"`
 			Detalle string `json:"detalle"`
@@ -216,18 +214,11 @@ func (a *api) rutasGestionServicios(m *http.ServeMux) {
 		if !a.leer(w, r, &in) {
 			return
 		}
-		e, err := s.PaseExpediente(r.Context(), r.PathValue("numero"), in.Hacia, in.Detalle)
+		e, err := s.PaseExpedienteComo(r.Context(), actor(r), r.PathValue("numero"), in.Hacia, in.Detalle)
 		a.responder(w, r, http.StatusOK, e, err)
 	})
-	m.HandleFunc("POST /api/gestion/expedientes/{numero}/recepcion", func(w http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Area  string `json:"area"`
-			Quien string `json:"quien"`
-		}
-		if !a.leer(w, r, &in) {
-			return
-		}
-		e, err := s.RecibirPase(r.Context(), r.PathValue("numero"), in.Area, in.Quien)
+	a.gestion(m, "POST /api/gestion/expedientes/{numero}/recepcion", func(w http.ResponseWriter, r *http.Request) {
+		e, err := s.RecibirPaseComo(r.Context(), actor(r), r.PathValue("numero"))
 		a.responder(w, r, http.StatusOK, e, err)
 	})
 	// Mascotas: dar por resuelto un reporte (apareció, se entregó).

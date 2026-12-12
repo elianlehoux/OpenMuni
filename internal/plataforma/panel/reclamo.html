@@ -1,0 +1,105 @@
+{{define "contenido"}}{{with .Datos}}{{$f := .F}}{{$csrf := $.CSRF}}
+<p><a href="/panel/bandeja">Volver a la bandeja</a></p>
+<h1>Reclamo {{$f.Numero}} <span class="chip {{$f.Plazo}}">{{if $f.Plazo}}{{plazo $f.Plazo}}{{else}}{{texto $f.Estado}}{{end}}</span></h1>
+<div class="caja">
+ <div class="fila">
+  <div><b>Categoría</b><br>{{$f.Categoria}}</div>
+  <div><b>Área</b><br>{{$f.Area}}</div>
+  <div><b>Estado</b><br>{{texto $f.Estado}}</div>
+  <div><b>Prioridad</b><br><span class="chip {{$f.Prioridad}}">{{$f.Prioridad}}</span></div>
+  <div><b>Responsable</b><br>{{if $f.Responsable}}{{$f.Responsable}}{{else}}Sin asignar{{end}}</div>
+  <div><b>Ingresó</b><br>{{fecha $f.Creado}}{{if $f.Canal}} · {{texto $f.Canal}}{{end}}{{if $f.CargadoPor}}<br><span class="ayuda">Cargó {{$f.CargadoPor}}</span>{{end}}</div>
+  {{if $f.FechaEstimada}}<div><b>Vence</b><br>{{dia $f.FechaEstimada}}</div>{{end}}
+  {{if $f.Adherentes}}<div><b>Vecinos sumados</b><br>{{$f.Adherentes}}</div>{{end}}
+ </div>
+ {{if $f.Direccion}}<p><b>Dónde:</b> {{$f.Direccion}}</p>{{end}}
+ {{if $f.Descripcion}}<p><b>Qué dijo el vecino:</b> {{$f.Descripcion}}</p>{{end}}
+ {{if $f.Fotos}}<p><b>Fotos:</b> {{range $f.Fotos}}<a href="{{.}}" rel="noopener noreferrer">ver</a> {{end}}</p>{{end}}
+ {{if $f.DuplicadoDe}}<p>Este reclamo se unió al <a href="/panel/reclamos/{{$f.DuplicadoDe}}">{{$f.DuplicadoDe}}</a>.</p>{{end}}
+ {{if $f.Calificacion}}<p><b>Calificación del vecino:</b> {{$f.Calificacion}} de 5</p>{{end}}
+</div>
+
+{{if not $f.SoloCuadrilla}}<div class="caja"><h2>Vecino</h2>
+ {{with $f.Vecino}}<p>{{if .Nombre}}{{.Nombre}}{{else}}Sin nombre{{end}}{{if .DNI}} · DNI {{.DNI}}{{end}}{{if .Email}} · {{.Email}}{{end}}{{if .Telefono}} · {{.Telefono}}{{end}}
+ · {{if .AceptaAvisos}}acepta avisos{{else}}no quiere avisos{{end}}</p>
+ {{if .Enmascarado}}<p class="ayuda">Datos de contacto enmascarados: tu rol no los necesita.</p>{{end}}{{end}}
+</div>{{end}}
+
+{{if tiene $f.Acciones "cerrar_orden"}}{{range $f.Ordenes}}{{if eq .Estado "abierta"}}
+<form class="caja" method="post" action="/panel/ordenes/{{.ID}}/cerrar">
+ <h2>Cerrar orden {{.ID}} ({{.Cuadrilla}})</h2>
+ <input type="hidden" name="csrf" value="{{$csrf}}">
+ <fieldset><legend>Resultado</legend>
+  <label><input type="radio" name="resultado" value="realizada" required> Trabajo hecho</label>
+  <label><input type="radio" name="resultado" value="no_realizada"> No se pudo hacer</label></fieldset>
+ <label for="notas-{{.ID}}">Qué se hizo o por qué no se pudo</label><textarea id="notas-{{.ID}}" name="notas" maxlength="2000"></textarea>
+ <label for="foto-{{.ID}}">Enlace a la foto (opcional)</label><input id="foto-{{.ID}}" name="foto" type="url" placeholder="https://">
+ <button type="submit">Cerrar orden</button>
+</form>{{end}}{{end}}{{end}}
+
+{{if not $f.SoloCuadrilla}}
+{{if or (tiene $f.Acciones "asignar") (tiene $f.Acciones "tomar") (tiene $f.Acciones "cambiar_estado")}}<div class="caja"><h2>Gestionar</h2>
+{{if tiene $f.Acciones "asignar"}}
+ <form method="post" action="/panel/reclamos/{{$f.Numero}}/asignar">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <div class="fila">
+   <div><label for="responsable">Responsable</label><select id="responsable" name="responsable">
+    <option value="0">Sin asignar</option>
+    {{range .Responsables}}<option value="{{.ID}}"{{if eq .ID $f.ResponsableID}} selected{{end}}>{{.Nombre}}</option>{{end}}</select></div>
+   <div><label for="prioridad">Prioridad</label><select id="prioridad" name="prioridad">
+    {{range prioridades}}<option{{if eq . $f.Prioridad}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+  </div><button type="submit">Guardar asignación</button>
+ </form>
+{{else if tiene $f.Acciones "tomar"}}
+ <form method="post" action="/panel/reclamos/{{$f.Numero}}/tomar"><input type="hidden" name="csrf" value="{{$csrf}}">
+  <button type="submit">Tomarlo (quedo como responsable)</button></form>
+{{end}}
+{{if and (tiene $f.Acciones "cambiar_estado") $f.Transiciones}}
+ <form method="post" action="/panel/reclamos/{{$f.Numero}}/estado">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <div class="fila"><div><label for="estado">Nuevo estado</label><select id="estado" name="estado">
+   {{range $f.Transiciones}}{{if or (ne . "rechazado") (tiene $f.Acciones "rechazar")}}<option value="{{.}}">{{texto .}}</option>{{end}}{{end}}</select></div></div>
+  <label for="detalle">Qué le decimos al vecino (queda en el historial público)</label>
+  <textarea id="detalle" name="detalle" maxlength="1000" placeholder="Por ejemplo: la cuadrilla va el jueves a la mañana"></textarea>
+  <button type="submit">Cambiar estado</button>
+ </form>{{end}}
+</div>{{end}}
+
+{{if tiene $f.Acciones "crear_orden"}}{{with .Cuadrillas}}<form class="caja" method="post" action="/panel/reclamos/{{$f.Numero}}/orden">
+ <h2>Mandar una cuadrilla</h2><input type="hidden" name="csrf" value="{{$csrf}}">
+ <label for="cuadrilla">Cuadrilla</label><select id="cuadrilla" name="cuadrilla" required>{{range .}}<option value="{{.ID}}">{{.Nombre}}</option>{{end}}</select>
+ <label for="notas-orden">Indicaciones para la cuadrilla</label><textarea id="notas-orden" name="notas" maxlength="1000"></textarea>
+ <button type="submit">Crear orden de trabajo</button>
+</form>{{end}}{{end}}
+
+{{if tiene $f.Acciones "responder_vecino"}}<form class="caja" method="post" action="/panel/reclamos/{{$f.Numero}}/respuesta">
+ <h2>Responder al vecino</h2><input type="hidden" name="csrf" value="{{$csrf}}">
+ <p class="ayuda">Lo ve el vecino en el seguimiento y le llega aviso si lo aceptó. No pongas datos de otras personas.</p>
+ <label for="respuesta">Respuesta</label><textarea id="respuesta" name="texto" maxlength="1000" required></textarea>
+ <button type="submit">Enviar respuesta</button>
+</form>{{end}}
+
+{{if tiene $f.Acciones "nota_interna"}}<form class="caja" method="post" action="/panel/reclamos/{{$f.Numero}}/nota">
+ <h2>Nota interna</h2><input type="hidden" name="csrf" value="{{$csrf}}">
+ <p class="ayuda">Solo la ve el personal del municipio. No se puede borrar.</p>
+ <label for="nota">Nota</label><textarea id="nota" name="texto" maxlength="2000" required></textarea>
+ <button type="submit" class="secundario">Guardar nota</button>
+</form>{{end}}
+
+{{if tiene $f.Acciones "unir"}}<details class="caja"><summary>Es un duplicado de otro reclamo</summary>
+ <form method="post" action="/panel/reclamos/{{$f.Numero}}/unir"><input type="hidden" name="csrf" value="{{$csrf}}">
+  <label for="principal">Número del reclamo que sigue abierto</label><input id="principal" name="principal" required placeholder="R-2026-000123">
+  <p class="ayuda">Este reclamo se cierra y su vecino pasa a seguir el principal.</p>
+  <button type="submit" class="secundario">Unir</button></form>
+</details>{{end}}
+{{end}}
+
+{{with $f.Notas}}<h2>Notas internas</h2>{{range .}}<div class="nota"><b>{{.Autor}}</b> · {{fecha .Creada}}<br>{{.Texto}}</div>{{end}}{{end}}
+
+{{with $f.Ordenes}}<h2>Órdenes de trabajo</h2><div class="tabla"><table><thead><tr><th scope="col">Orden</th><th scope="col">Cuadrilla</th><th scope="col">Estado</th><th scope="col">Creada</th><th scope="col">Cierre</th></tr></thead><tbody>
+{{range .}}<tr><td>{{.ID}}</td><td>{{.Cuadrilla}}</td><td>{{texto .Estado}}{{if .Resultado}}: {{texto .Resultado}}{{end}}</td><td>{{fecha .Creada}}</td><td>{{if .Cerrada}}{{fecha .Cerrada}}{{end}}{{if .Notas}}<br><span class="ayuda">{{.Notas}}</span>{{end}}</td></tr>{{end}}
+</tbody></table></div>{{end}}
+
+<h2>Historial que ve el vecino</h2>
+<ul class="historial">{{range $f.Historial}}<li><b>{{fecha .Fecha}}</b>{{if .Oficina}} · {{.Oficina}}{{end}}: {{.Detalle}}</li>{{end}}</ul>
+{{end}}{{end}}

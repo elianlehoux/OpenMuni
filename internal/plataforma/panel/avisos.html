@@ -1,0 +1,21 @@
+{{define "contenido"}}{{with .Datos}}{{$p := .Previo}}
+<h1>Avisos a la comunidad</h1>
+<form class="caja" method="post" action="/panel/avisos">
+ <h2>Publicar un aviso</h2>
+ <input type="hidden" name="csrf" value="{{$.CSRF}}">
+ <p class="ayuda">Lo ven los vecinos en la web y en los asistentes. Escribilo claro y sin siglas. No pongas datos personales.</p>
+ <div class="fila">
+  <div><label for="tipo">Tipo</label><select id="tipo" name="tipo">{{range .Tipos}}<option{{if eq . (campo $p "tipo")}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+  <div><label for="zona">Zona (opcional)</label><input id="zona" name="zona" value="{{campo $p "zona"}}" maxlength="120"></div>
+  <div><label for="desde">Desde</label><input id="desde" name="desde" type="date" value="{{campo $p "desde"}}"></div>
+  <div><label for="hasta">Hasta</label><input id="hasta" name="hasta" type="date" value="{{campo $p "hasta"}}"></div>
+ </div>
+ <label for="titulo">Título</label><input id="titulo" name="titulo" value="{{campo $p "titulo"}}" maxlength="120" required>
+ <label for="detalle">Detalle</label><textarea id="detalle" name="detalle" maxlength="1000">{{campo $p "detalle"}}</textarea>
+ <button type="submit">Publicar</button>
+</form>
+<h2>Vigentes</h2>
+<div class="tabla"><table><thead><tr><th scope="col">Aviso</th><th scope="col">Tipo</th><th scope="col">Zona</th><th scope="col">Vigencia</th></tr></thead><tbody>
+{{range .Avisos}}<tr><td><b>{{.Titulo}}</b>{{if .Detalle}}<br>{{.Detalle}}{{end}}</td><td>{{.Tipo}}</td><td>{{.Zona}}</td><td>{{if .Desde}}{{dia .Desde}}{{end}}{{if .Hasta}} al {{dia .Hasta}}{{end}}</td></tr>{{else}}<tr><td colspan="4">No hay avisos vigentes.</td></tr>{{end}}
+</tbody></table></div>
+{{end}}{{end}}

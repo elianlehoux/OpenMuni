@@ -1,0 +1,15 @@
+{{define "contenido"}}
+<h1>Mi cuenta</h1>
+<div class="caja"><p><b>{{.Actor.Nombre}}</b> · {{.Actor.Email}}</p>
+<p>{{range $area, $rol := .Actor.Roles}}{{texto $rol}} en {{if eq $area "*"}}todas las áreas{{else}}{{$area}}{{end}}<br>{{end}}</p></div>
+{{if .Actor.DebeCambiarClave}}<div class="aviso error" role="alert">Estás usando una contraseña temporal. Cambiala para seguir.</div>{{end}}
+<form class="caja" method="post" action="/panel/clave" style="max-width:420px">
+ <h2>Cambiar la contraseña</h2>
+ <input type="hidden" name="csrf" value="{{.CSRF}}">
+ <label for="actual">Contraseña actual</label><input id="actual" name="actual" type="password" autocomplete="current-password" required>
+ <label for="nueva">Contraseña nueva</label><input id="nueva" name="nueva" type="password" autocomplete="new-password" minlength="10" required>
+ <p class="ayuda">10 caracteres o más. Una frase larga es más fácil de recordar y más segura.</p>
+ <label for="repetir">Repetila</label><input id="repetir" name="repetir" type="password" autocomplete="new-password" minlength="10" required>
+ <button type="submit">Cambiar contraseña</button>
+</form>
+{{end}}
