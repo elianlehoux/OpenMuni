@@ -20,15 +20,18 @@ var ErrNoEncontrado = dominio.ErrNoEncontrado
 
 // Municipio describe al organismo.
 type Municipio struct {
-	ID        string   `json:"id"`
-	Nombre    string   `json:"nombre"`
-	Provincia string   `json:"provincia"`
-	Sitio     string   `json:"sitio,omitempty" yaml:"sitio,omitempty"`
-	Telefono  string   `json:"telefono,omitempty" yaml:"telefono,omitempty"`
-	Direccion string   `json:"direccion,omitempty" yaml:"direccion,omitempty"`
-	Horario   string   `json:"horario,omitempty" yaml:"horario,omitempty"`
-	Funciones []string `json:"funciones" yaml:"funciones,omitempty"`
-	Aviso     string   `json:"aviso,omitempty" yaml:"aviso,omitempty"`
+	ID        string `json:"id"`
+	Nombre    string `json:"nombre"`
+	Provincia string `json:"provincia"`
+	// CodigoINDEC identifica al gobierno local (código de Georef/INDEC). Lo
+	// usan Open311 (jurisdiction_id) y el registro federado del router.
+	CodigoINDEC string   `json:"codigo_indec,omitempty" yaml:"codigo_indec,omitempty"`
+	Sitio       string   `json:"sitio,omitempty" yaml:"sitio,omitempty"`
+	Telefono    string   `json:"telefono,omitempty" yaml:"telefono,omitempty"`
+	Direccion   string   `json:"direccion,omitempty" yaml:"direccion,omitempty"`
+	Horario     string   `json:"horario,omitempty" yaml:"horario,omitempty"`
+	Funciones   []string `json:"funciones" yaml:"funciones,omitempty"`
+	Aviso       string   `json:"aviso,omitempty" yaml:"aviso,omitempty"`
 	// Descriptor dice qué versión del perfil y de cada capacidad habla el
 	// organismo. Lo completa el servidor del perfil.
 	Descriptor *Descriptor `json:"descriptor,omitempty" yaml:"-"`

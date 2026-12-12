@@ -27,6 +27,10 @@ type Descriptor struct {
 	Version     string            `json:"version"`
 	Capacidades map[string]string `json:"capacidades"`
 	Extensiones []string          `json:"extensiones,omitempty"`
+	// Servicios son las rutas HTTP (relativas a la dirección del organismo)
+	// de las capacidades que no son herramientas MCP: Open311, datos
+	// abiertos, calendarios, descriptor público (ver ConInteroperabilidad).
+	Servicios map[string]string `json:"servicios,omitempty"`
 }
 
 // Describible lo implementa un backend que quiere declarar su descriptor él
@@ -41,6 +45,7 @@ func DescriptorDe(b Backend) Descriptor {
 	if d, ok := b.(Describible); ok {
 		x := d.Descriptor()
 		x.Capacidades = maps.Clone(x.Capacidades)
+		x.Servicios = maps.Clone(x.Servicios)
 		return x
 	}
 	c := b.Capacidades()
@@ -71,7 +76,9 @@ func DescriptorDe(b Backend) Descriptor {
 	for _, m := range modulosActivos(b) {
 		caps[m.capacidad] = m.version
 	}
-	return Descriptor{Nombre: NombrePerfil, Version: Version, Capacidades: caps}
+	d := Descriptor{Nombre: NombrePerfil, Version: Version, Capacidades: caps}
+	capacidadesInterop(b, &d)
+	return d
 }
 
 // CapacidadesOrdenadas devuelve los nombres de las capacidades del descriptor.
