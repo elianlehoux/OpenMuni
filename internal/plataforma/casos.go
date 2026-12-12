@@ -1100,6 +1100,36 @@ func (s *Store) areaDeTurno(ctx context.Context, c consultor, codigo string) (st
 	return area, err
 }
 
+// VerTurnoComo devuelve un turno para el personal con permiso de agenda en
+// su área (nombre y DNI enmascarados sin permiso de contacto) y el servicio.
+func (s *Store) VerTurnoComo(ctx context.Context, a Actor, codigo string) (TurnoDelDia, string, error) {
+	var t TurnoDelDia
+	area, err := s.areaDeTurno(ctx, s.db, codigo)
+	if err != nil {
+		return t, "", err
+	}
+	if !a.Puede(PermVer, area) || a.SoloCuadrilla(area) {
+		return t, "", faltaTurno(codigo)
+	}
+	if err := a.exigir(PermAgenda, area); err != nil {
+		return t, "", err
+	}
+	cod, _ := canonico(prefijoTurno, codigo)
+	var servicio string
+	err = s.db.QueryRowContext(ctx, `SELECT codigo,inicio,nombre,dni,estado,COALESCE(asistencia,''),accesibilidad,COALESCE(para,''),servicio_id
+		FROM turnos WHERE codigo=?`, cod).Scan(&t.Codigo, &t.Inicio, &t.Nombre, &t.DNI, &t.Estado, &t.Asistencia, &t.Accesibilidad, &t.Para, &servicio)
+	if err != nil {
+		return t, "", err
+	}
+	if len(t.Inicio) >= 16 {
+		t.Hora = t.Inicio[11:16]
+	}
+	if !a.Puede(PermVerContacto, area) {
+		t.Nombre, t.DNI = Iniciales(t.Nombre), dominio.EnmascararDNI(t.DNI)
+	}
+	return t, servicio, nil
+}
+
 // MarcarAsistenciaComo registra si el vecino vino al turno.
 func (s *Store) MarcarAsistenciaComo(ctx context.Context, a Actor, codigo, asistencia string) (perfil.Turno, error) {
 	autorizar := func(ctx context.Context, c consultor) (string, error) {

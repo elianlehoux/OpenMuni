@@ -286,3 +286,22 @@ func textoID(n int64) string { return strconv.FormatInt(n, 10) }
 // OfreceGestionMunicipal: la plataforma publica el MCP de gestión para el
 // personal (perfil.ConGestionMunicipal), aparte del perfil del vecino.
 func (s *Store) OfreceGestionMunicipal() bool { return true }
+
+// ErrSinPermiso es el error de permiso faltante, para quien prepara una
+// operación fuera de este paquete (MCP de gestión) y quiere explicar lo
+// mismo que el store.
+func ErrSinPermiso(p Permiso, area string) error { return errSinPermiso(p, area) }
+
+// Areas lista las áreas del organismo, ordenadas.
+func (s *Store) Areas(ctx context.Context) ([]string, error) {
+	m, err := areasValidas(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(m))
+	for _, v := range m {
+		out = append(out, v)
+	}
+	slices.Sort(out)
+	return out, nil
+}

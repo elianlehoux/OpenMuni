@@ -44,6 +44,8 @@ const (
 	HGBloquearAgenda    = "bloquear_agenda"
 	HGCargarReclamo     = "cargar_reclamo_ventanilla"
 	HGCerrarOrden       = "cerrar_orden_trabajo"
+	HGRecibirPase       = "recibir_pase"
+	HGExportar          = "exportar_casos"
 	textoGestionConfirm = " Es una escritura en dos pasos: 1) llamá sin token_confirmacion y recibís un resumen de lo que va a pasar (a qué casos, " +
 		"qué cambia, si se le avisa al vecino) y un token; todavía no se hizo nada. 2) Mostrale el resumen a la persona que te lo pidió y, solo si " +
 		"confirma, repetí la llamada con los mismos datos y ese token_confirmacion. El token vence a los 10 minutos, sirve una vez y solo para vos."
@@ -96,6 +98,10 @@ var HerramientasGestion = map[string]DescripcionGestion{
 		"y, si hay, el enlace https a una foto. Una cuadrilla solo cierra las suyas." + textoGestionConfirm},
 	HGMarcarAsistencia: {Titulo: "Marcar asistencia", Escritura: true, Descripcion: "Marca un turno de hoy o pasado como presente, ausente o atendido." + textoGestionConfirm},
 	HGPasarExpediente: {Titulo: "Pasar un expediente", Escritura: true, Descripcion: "Envía un expediente a otra área con el motivo; queda pendiente hasta que esa área lo recibe." + textoGestionConfirm},
+	HGRecibirPase: {Titulo: "Recibir un pase", Escritura: true, Descripcion: "Registra que el área de la persona recibió un expediente que le pasaron; " +
+		"desde ese momento lo atiende esa área y corre su plazo." + textoGestionConfirm},
+	HGExportar: {Titulo: "Exportar casos", Descripcion: "Devuelve en CSV (separado por punto y coma, para Excel en español) los casos de la bandeja con los " +
+		"mismos filtros que mi_bandeja, hasta 5000 filas y con los datos del vecino enmascarados. Para planillas de seguimiento o informes."},
 	HGBloquearAgenda: {Titulo: "Bloquear una franja de agenda", Escritura: true, Descripcion: "Bloquea una franja de un servicio de turnos (feriado, falta de personal) " +
 		"y reprograma o cancela los turnos tomados, avisando a los vecinos. Es masiva: solo jefes de área o administradores." + textoGestionConfirm},
 	HGCargarReclamo: {Titulo: "Cargar un reclamo de ventanilla o teléfono", Escritura: true, Descripcion: "Carga un reclamo que un vecino hizo en persona o por teléfono " +
