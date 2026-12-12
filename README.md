@@ -6,7 +6,7 @@ OpenMuni es una plataforma municipal open source pensada para la era de los asis
 
 - **Router MCP**: el único conector que necesita el vecino. Sabe a qué organismo mandar cada pedido (su municipio, su provincia o la nación), busca en todos a la vez y aplica los permisos de cada organismo.
 - **Adaptador + generador de conectores**: enchufa el sistema que el municipio ya tiene (API REST, base de datos o portal web) sin tocarlo. `openmuni-mapear` lo releva y genera el conector solo; un técnico lo revisa.
-- **Plataforma municipal**: para el municipio que quiere sistema nuevo: trámites, expedientes, reclamos con cuadrillas y órdenes de trabajo, turnos y panel de gestión.
+- **Plataforma municipal**: para el municipio que quiere sistema nuevo: trámites, expedientes, reclamos con cuadrillas y órdenes de trabajo, turnos y un panel de gestión con usuarios y roles por área, auditoría y un MCP para el asistente de cada empleado.
 
 > ⚠️ Prototipo. Todos los datos de los municipios, la provincia y la nación son **de ejemplo**: no son información oficial.
 
@@ -38,6 +38,8 @@ Levanta cuatro organismos y el router en un solo proceso y recorre lo que haría
 12. Saca turno para renovar el DNI en el organismo nacional
 13. Intenta iniciar un trámite nacional online, que el registro deja bloqueado para el router
 ```
+
+Después, del otro lado del mostrador: el operador de Alumbrado conecta su propio asistente al MCP del personal (`/mcp/gestion`), ve el reclamo de la vecina con sus datos enmascarados, lo toma en dos pasos, deja una nota interna y le responde. Una asignación masiva sin permiso se rechaza, la jefa del área mira el tablero y la demo verifica la cadena de auditoría. Ver [Gestión municipal](docs/modulos/gestion-municipal.md).
 
 `make test` corre todas las pruebas, incluida una de punta a punta con el mismo recorrido.
 
@@ -133,7 +135,7 @@ Sale con 0 si no hubo fallas y con 1 si algún punto falló, así que sirve en C
 | Comando | Qué hace |
 |---|---|
 | `openmuni-router` | El conector único del vecino (`-stdio` o HTTP en `/mcp`) |
-| `openmuni-plataforma` | Plataforma de un municipio: API REST, panel de gestión y MCP |
+| `openmuni-plataforma` | Plataforma de un municipio: API REST, panel de gestión, MCP de vecinos (`/mcp`) y del personal (`/mcp/gestion`). `-crear-admin` da de alta el primer administrador |
 | `openmuni-adaptador` | Expone un sistema existente con el perfil MCP a partir de un conector YAML |
 | `openmuni-mapear` | Genera el conector de un sistema existente |
 | `openmuni-conformidad` | Prueba si un servidor MCP cumple el perfil municipal |
@@ -145,6 +147,7 @@ Sale con 0 si no hubo fallas y con 1 si algún punto falló, así que sirve en C
 - [Visión y hoja de ruta](docs/vision-y-hoja-de-ruta.md): escala provincial y nacional, identidad del vecino, permisos y lo que falta.
 - [Decisión de stack](docs/decision-stack.md): por qué Go (comparado con Rust, TypeScript y Python).
 - [Servicios al vecino](docs/modulos/servicios-al-vecino.md): información útil, avisos, reclamos, turnos y expedientes a fondo, y mascotas.
+- [Gestión municipal](docs/modulos/gestion-municipal.md): el lado del empleado, con usuarios y roles por área, auditoría encadenada, bandeja, ventanilla, tablero, panel sin JavaScript, avisos por email y MCP del personal en `/mcp/gestion`.
 - [Rentas, libre deuda, faltas y habilitaciones](docs/modulos/rentas-faltas-habilitaciones.md): deuda y boletas con código de pago, certificados verificables, multas con descuento y descargo, habilitaciones por etapas.
 - [Relevamiento de funciones municipales](docs/catalogo-munidigital.md): los módulos que ofrece hoy el mercado y cuáles cubre OpenMuni.
 
