@@ -110,6 +110,8 @@ func (a *api) rutasPublicas(m *http.ServeMux) {
 	s := a.s
 	m.HandleFunc("GET /api/v1/municipio", func(w http.ResponseWriter, r *http.Request) {
 		i, err := s.Info(r.Context())
+		d := perfil.DescriptorDe(s)
+		i.Descriptor = &d
 		a.responder(w, r, http.StatusOK, i, err)
 	})
 	m.HandleFunc("GET /api/v1/tramites", func(w http.ResponseWriter, r *http.Request) {
