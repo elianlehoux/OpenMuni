@@ -434,7 +434,10 @@ func TestBug_CerrarOrdenConcurrente(t *testing.T) {
 		var wg sync.WaitGroup
 		for i := range 8 {
 			wg.Add(1)
-			go func() { defer wg.Done(); s.CerrarOrden(ctxb, o.ID, ResultadoRealizada, fmt.Sprintf("n%d-%d", vuelta, i)) }()
+			go func() {
+				defer wg.Done()
+				s.CerrarOrden(ctxb, o.ID, ResultadoRealizada, fmt.Sprintf("n%d-%d", vuelta, i))
+			}()
 		}
 		wg.Wait()
 		var notas string

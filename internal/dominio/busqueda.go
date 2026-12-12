@@ -183,9 +183,3 @@ func puntajeGrupo(g []alternativa, campos []campoIndice) float64 {
 	}
 	return mejor
 }
-
-// EscaparLike escapa los comodines de LIKE (% y _) y la barra, para usar con
-// ESCAPE '\'.
-func EscaparLike(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
-}

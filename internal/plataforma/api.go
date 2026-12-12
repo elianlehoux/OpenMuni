@@ -373,12 +373,22 @@ func (a *api) responder(w http.ResponseWriter, r *http.Request, ok int, v any, e
 		return
 	}
 	if e := dominio.Como(err); e != nil {
-		escribirJSON(w, e.HTTP(), cuerpoError{Error: e.Mensaje, Codigo: e.Codigo, Campo: e.Campo, QueHacer: e.QueHacer})
+		escribirJSON(w, e.HTTP(), cuerpoError{Error: e.Mensaje, Codigo: e.Codigo, Campo: e.Campo, QueHacer: siVacio(e.QueHacer, queHacerPorTipo[e.Tipo])})
 		return
 	}
 	a.log.Error("api: error interno", "metodo", r.Method, "ruta", r.URL.Path, "error", err)
 	escribirJSON(w, http.StatusInternalServerError, cuerpoError{Error: "error interno del servidor", Codigo: "error_interno",
 		QueHacer: "Reintentá en unos minutos; si sigue, avisá al municipio."})
+}
+
+// queHacerPorTipo completa la indicación de los errores que no la traen.
+var queHacerPorTipo = map[dominio.Tipo]string{
+	dominio.Invalido:     "Revisá el dato indicado en campo y volvé a intentar.",
+	dominio.NoEncontrado: "Revisá el número y la credencial (clave de seguimiento en X-Clave-Seguimiento o DNI en X-DNI) del comprobante. No pruebes combinaciones al azar.",
+	dominio.Conflicto:    "Volvé a consultar el estado actual antes de reintentar.",
+	dominio.Regla:        "El pedido no cumple una regla del organismo: corregilo según el mensaje.",
+	dominio.Limite:       "Esperá unos minutos antes de volver a intentar.",
+	dominio.NoSoportado:  "Este organismo no ofrece esta función por este canal.",
 }
 
 func escribirJSON(w http.ResponseWriter, codigo int, v any) {
