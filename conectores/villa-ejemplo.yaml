@@ -2,18 +2,24 @@
 # Conecta su API REST, su base de expedientes y su portal web al perfil MCP
 # municipal, sin tocar el sistema. Versión revisada a mano a partir de lo que
 # propuso openmuni-mapear (ver conectores/villa-ejemplo.propuesto.yaml).
-version: "0.1"
+version: "0.2"
 organismo:
   id: villa-ejemplo
   nombre: Municipalidad de Villa Ejemplo (sistema existente, simulado)
   provincia: Entre Ríos
   aviso: Datos de ejemplo para demostración.
 
+# Únicas variables de entorno que este conector puede leer (además de las que
+# empiezan con OPENMUNI_CONECTOR_).
+entorno: [VILLA_EJEMPLO_API, VILLA_EJEMPLO_DB]
+
 fuentes:
   api:
     tipo: rest
     base: ${VILLA_EJEMPLO_API}        # por ejemplo http://localhost:8085
     timeout: 5s
+    max_por_segundo: 5                # el sistema viejo es frágil: no más de 5 pedidos por segundo
+    concurrencia: 2
   expedientes:
     tipo: sql
     driver: sqlite

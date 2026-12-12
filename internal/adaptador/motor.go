@@ -5,15 +5,14 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
-	"net/url"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/PuerkitoBio/goquery"
 	_ "modernc.org/sqlite"
@@ -23,33 +22,92 @@ import (
 
 // Motor ejecuta las operaciones de un conector.
 type Motor struct {
-	c    *Conector
-	http *http.Client
-	dbs  map[string]*sql.DB
+	c       *Conector
+	http    *http.Client
+	dbs     map[string]*sql.DB
+	fuentes map[string]fuenteLista
+	sqls    map[string]consultaSQL // por texto de consulta, ya analizada
 }
 
-// NuevoMotor abre las fuentes de un conector.
+// fuenteLista es una fuente con las variables de entorno ya expandidas y su
+// limitador de tasa.
+type fuenteLista struct {
+	Fuente
+	base      string
+	cabeceras map[string]string
+	lim       *limitador
+}
+
+// NuevoMotor abre las fuentes de un conector. Expande las variables de
+// entorno (solo las permitidas) una sola vez, acá.
 func NuevoMotor(c *Conector, cliente *http.Client) (*Motor, error) {
-	if cliente == nil {
-		cliente = &http.Client{Timeout: 15 * time.Second}
+	if err := c.Validar(); err != nil {
+		return nil, err
 	}
-	m := &Motor{c: c, http: cliente, dbs: map[string]*sql.DB{}}
-	for n, f := range c.Fuentes {
-		if f.Tipo != "sql" {
-			continue
+	var propias []string
+	for _, f := range c.Fuentes {
+		for k := range f.Cabeceras {
+			propias = append(propias, k)
 		}
-		dsn := os.ExpandEnv(f.DSN)
-		// Doble seguro: además de aceptar solo SELECT, la conexión es de solo lectura.
-		sep := "?"
-		if strings.Contains(dsn, "?") {
-			sep = "&"
+	}
+	m := &Motor{c: c, http: clienteSeguro(cliente, propias), dbs: map[string]*sql.DB{},
+		fuentes: map[string]fuenteLista{}, sqls: map[string]consultaSQL{}}
+	falla := func(err error) (*Motor, error) {
+		m.Cerrar()
+		return nil, err
+	}
+	for _, n := range ordenadas(c.Fuentes) {
+		f := c.Fuentes[n]
+		fl := fuenteLista{Fuente: f, lim: nuevoLimitador(f.MaxPorSegundo, f.Concurrencia), cabeceras: map[string]string{}}
+		switch f.Tipo {
+		case "rest", "html":
+			base, err := c.expandir(f.Base)
+			if err != nil {
+				return falla(fmt.Errorf("fuente %s: %w", n, err))
+			}
+			if err := baseValida(base); err != nil {
+				return falla(fmt.Errorf("fuente %s: %w", n, err))
+			}
+			fl.base = strings.TrimRight(base, "/")
+			for k, v := range f.Cabeceras {
+				x, err := c.expandir(v)
+				if err != nil {
+					return falla(fmt.Errorf("fuente %s, cabecera %s: %w", n, k, err))
+				}
+				if strings.ContainsAny(x, "\r\n") {
+					return falla(fmt.Errorf("fuente %s, cabecera %s: el valor tiene saltos de línea", n, k))
+				}
+				fl.cabeceras[k] = x
+			}
+		case "sql":
+			dsn, err := c.expandir(f.DSN)
+			if err != nil {
+				return falla(fmt.Errorf("fuente %s: %w", n, err))
+			}
+			// Doble seguro: además de aceptar solo SELECT, la conexión es de solo lectura.
+			sep := "?"
+			if strings.Contains(dsn, "?") {
+				sep = "&"
+			}
+			db, err := sql.Open("sqlite", dsn+sep+"_pragma=query_only(1)")
+			if err != nil {
+				return falla(fmt.Errorf("fuente %s: %w", n, err))
+			}
+			m.dbs[n] = db
 		}
-		db, err := sql.Open("sqlite", dsn+sep+"_pragma=query_only(1)")
-		if err != nil {
-			m.Cerrar()
-			return nil, fmt.Errorf("fuente %s: %w", n, err)
+		m.fuentes[n] = fl
+	}
+	for _, o := range c.Operaciones {
+		for _, q := range append([]string{o.SQL}, valores(o.Detalle)...) {
+			if q == "" {
+				continue
+			}
+			a, err := analizarSQL(q)
+			if err != nil {
+				return falla(err)
+			}
+			m.sqls[q] = a
 		}
-		m.dbs[n] = db
 	}
 	return m, nil
 }
@@ -68,12 +126,20 @@ func (m *Motor) Ejecutar(ctx context.Context, op string, vars map[string]any) (a
 	if !ok {
 		return nil, perfil.ErrNoSoportado
 	}
-	f := m.c.Fuentes[o.Fuente]
+	f, ok := m.fuentes[o.Fuente]
+	if !ok {
+		return nil, fmt.Errorf("fuente %s inexistente", o.Fuente)
+	}
 	if f.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, f.Timeout)
 		defer cancel()
 	}
+	liberar, err := f.lim.tomar(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer liberar()
 	switch f.Tipo {
 	case "rest":
 		return m.rest(ctx, f, o, vars)
@@ -87,18 +153,36 @@ func (m *Motor) Ejecutar(ctx context.Context, op string, vars map[string]any) (a
 
 // ---- REST ----
 
-func (m *Motor) rest(ctx context.Context, f Fuente, o Operacion, vars map[string]any) (any, error) {
-	u := strings.TrimRight(os.ExpandEnv(f.Base), "/") + interpolar(o.Ruta, vars, url.PathEscape)
+// maxRespuesta es lo más que se lee de una respuesta del sistema viejo.
+const maxRespuesta = 4 << 20
+
+var errRespuestaGrande = errors.New("la respuesta del sistema del municipio es demasiado grande")
+
+func leerTodo(r io.Reader) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, maxRespuesta+1))
+	if err == nil && len(b) > maxRespuesta {
+		return nil, errRespuestaGrande
+	}
+	return b, err
+}
+
+func (m *Motor) rest(ctx context.Context, f fuenteLista, o Operacion, vars map[string]any) (any, error) {
+	ruta, err := interpolarRuta(o.Ruta, vars)
+	if err != nil {
+		return nil, err
+	}
+	u, err := unirURL(f.base, ruta)
+	if err != nil {
+		return nil, err
+	}
 	if len(o.Consulta) > 0 {
-		q := url.Values{}
-		for k, v := range o.Consulta {
-			if s := interpolar(v, vars, nil); s != "" {
+		q := u.Query()
+		for _, k := range ordenadas(o.Consulta) {
+			if s := interpolar(o.Consulta[k], vars, nil); s != "" {
 				q.Set(k, s)
 			}
 		}
-		if len(q) > 0 {
-			u += "?" + q.Encode()
-		}
+		u.RawQuery = q.Encode()
 	}
 	metodo := strings.ToUpper(o.Metodo)
 	if metodo == "" {
@@ -112,7 +196,7 @@ func (m *Motor) rest(ctx context.Context, f Fuente, o Operacion, vars map[string
 		}
 		cuerpo = bytes.NewReader(b)
 	}
-	req, err := http.NewRequestWithContext(ctx, metodo, u, cuerpo)
+	req, err := http.NewRequestWithContext(ctx, metodo, u.String(), cuerpo)
 	if err != nil {
 		return nil, err
 	}
@@ -120,22 +204,22 @@ func (m *Motor) rest(ctx context.Context, f Fuente, o Operacion, vars map[string
 	if cuerpo != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	for k, v := range f.Cabeceras {
-		req.Header.Set(k, os.ExpandEnv(v))
+	for k, v := range f.cabeceras {
+		req.Header.Set(k, v)
 	}
 	res, err := m.http.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("el sistema del municipio no respondió: %w", err)
 	}
 	defer res.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	b, err := leerTodo(res.Body)
 	if err != nil {
 		return nil, err
 	}
 	switch {
 	case res.StatusCode == http.StatusNotFound:
 		return nil, perfil.ErrNoEncontrado
-	case res.StatusCode >= 400:
+	case res.StatusCode >= 300:
 		return nil, fmt.Errorf("el sistema del municipio contestó %d", res.StatusCode)
 	}
 	var v any
@@ -144,23 +228,35 @@ func (m *Motor) rest(ctx context.Context, f Fuente, o Operacion, vars map[string
 			return nil, fmt.Errorf("respuesta no es JSON: %w", err)
 		}
 	}
-	if o.Lista != "" {
-		v = obtener(v, o.Lista)
+	if o.Lista != "" && v != nil {
+		l, ok := obtenerOK(v, o.Lista)
+		if !ok {
+			return nil, fmt.Errorf("%w: no tiene %q", errRespuestaInesperada, o.Lista)
+		}
+		v = l
 	}
 	return mapearValor(v, o.Campos), nil
 }
 
+// errRespuestaInesperada: el sistema contestó algo que no tiene la forma que
+// dice el conector (por ejemplo, un objeto de error con 200).
+var errRespuestaInesperada = errors.New("la respuesta del sistema del municipio no tiene la forma esperada")
+
 // ---- SQL ----
 
-var paramSQL = regexp.MustCompile(`:([a-zA-Z_][a-zA-Z0-9_.]*)`)
-
 func (m *Motor) consultar(ctx context.Context, db *sql.DB, q string, vars map[string]any) ([]any, error) {
-	var args []any
-	q = paramSQL.ReplaceAllStringFunc(q, func(s string) string {
-		args = append(args, obtener(vars, s[1:]))
-		return "?"
-	})
-	rows, err := db.QueryContext(ctx, q, args...)
+	a, ok := m.sqls[q]
+	if !ok {
+		var err error
+		if a, err = analizarSQL(q); err != nil {
+			return nil, err
+		}
+	}
+	args := make([]any, len(a.parametros))
+	for i, p := range a.parametros {
+		args[i] = obtener(vars, p)
+	}
+	rows, err := db.QueryContext(ctx, a.texto, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -184,9 +280,17 @@ func (m *Motor) consultar(ctx context.Context, db *sql.DB, q string, vars map[st
 			fila[strings.ToLower(c)] = vals[i]
 		}
 		out = append(out, fila)
+		if len(out) > maxFilas {
+			return nil, errDemasiadasFilas
+		}
 	}
 	return out, rows.Err()
 }
+
+// maxFilas es lo más que devuelve una consulta del conector.
+const maxFilas = 1000
+
+var errDemasiadasFilas = errors.New("la consulta a la base del municipio devolvió demasiadas filas")
 
 func (m *Motor) sql(ctx context.Context, db *sql.DB, o Operacion, vars map[string]any) (any, error) {
 	filas, err := m.consultar(ctx, db, o.SQL, vars)
@@ -226,9 +330,16 @@ func toAny(l []any) any {
 
 // ---- HTML ----
 
-func (m *Motor) html(ctx context.Context, f Fuente, o Operacion, vars map[string]any) (any, error) {
-	u := strings.TrimRight(os.ExpandEnv(f.Base), "/") + interpolar(o.Pagina, vars, url.PathEscape)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+func (m *Motor) html(ctx context.Context, f fuenteLista, o Operacion, vars map[string]any) (any, error) {
+	ruta, err := interpolarRuta(o.Pagina, vars)
+	if err != nil {
+		return nil, err
+	}
+	u, err := unirURL(f.base, ruta)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -240,10 +351,14 @@ func (m *Motor) html(ctx context.Context, f Fuente, o Operacion, vars map[string
 	if res.StatusCode == http.StatusNotFound {
 		return nil, perfil.ErrNoEncontrado
 	}
-	if res.StatusCode >= 400 {
+	if res.StatusCode >= 300 {
 		return nil, fmt.Errorf("el portal del municipio contestó %d", res.StatusCode)
 	}
-	doc, err := goquery.NewDocumentFromReader(io.LimitReader(res.Body, 4<<20))
+	b, err := leerTodo(res.Body)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(b))
 	if err != nil {
 		return nil, err
 	}
@@ -265,13 +380,20 @@ func (m *Motor) html(ctx context.Context, f Fuente, o Operacion, vars map[string
 			} else {
 				v = strings.Join(strings.Fields(s.Text()), " ")
 			}
+			if v == "" {
+				continue // lo que no está en la página no se inventa
+			}
 			out[campo] = transformar(v, c)
 		}
 		return out
 	}
 	if o.Lista != "" {
 		l := []any{}
-		doc.Find(o.Lista).Each(func(_ int, s *goquery.Selection) { l = append(l, extraer(s)) })
+		doc.Find(o.Lista).Each(func(_ int, s *goquery.Selection) {
+			if it := extraer(s); conDatos(it, o.Campos) {
+				l = append(l, it)
+			}
+		})
 		return l, nil
 	}
 	return extraer(doc.Selection), nil
@@ -284,7 +406,11 @@ func mapearValor(v any, campos map[string]Campo) any {
 	case []any:
 		out := make([]any, 0, len(x))
 		for _, it := range x {
-			out = append(out, mapearValor(it, campos))
+			m := mapearValor(it, campos)
+			if mm, ok := m.(map[string]any); ok && len(campos) > 0 && !conDatos(mm, campos) {
+				continue // ítem sin ningún dato del sistema: no se inventa
+			}
+			out = append(out, m)
 		}
 		return out
 	case map[string]any:
@@ -308,9 +434,9 @@ func mapearValor(v any, campos map[string]Campo) any {
 
 func transformar(v any, c Campo) any {
 	if s, ok := v.(string); ok && c.Valores != nil {
-		for k, nuevo := range c.Valores {
+		for _, k := range ordenadas(c.Valores) {
 			if strings.EqualFold(strings.TrimSpace(s), k) {
-				v = nuevo
+				v = c.Valores[k]
 				break
 			}
 		}
@@ -329,28 +455,23 @@ func transformar(v any, c Campo) any {
 		if v == nil {
 			return ""
 		}
-		if f, ok := v.(float64); ok {
-			return strconv.FormatFloat(f, 'f', -1, 64)
-		}
-		return fmt.Sprint(v)
+		return textoDe(v)
 	case "bool":
-		switch x := v.(type) {
-		case bool:
-			return x
-		case int64:
-			return x != 0
-		case float64:
-			return x != 0
-		case string:
-			switch strings.ToLower(strings.TrimSpace(x)) {
-			case "1", "s", "si", "sí", "y", "yes", "true", "verdadero", "t":
-				return true
-			}
-			return false
+		if b, ok := aBool(v); ok {
+			return b
 		}
+		return false
 	case "numero":
+		if f, ok := aNumero(v); ok {
+			return f
+		}
+	case "entero":
+		if f, ok := aNumero(v); ok {
+			return math.Trunc(f)
+		}
+	case "fecha":
 		if s, ok := v.(string); ok {
-			if f, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil {
+			if f, ok := aFecha(s); ok {
 				return f
 			}
 		}
@@ -358,39 +479,59 @@ func transformar(v any, c Campo) any {
 	return v
 }
 
+// conDatos dice si un ítem mapeado trae al menos un campo del sistema (no
+// fijo). Un ítem sin nada es un "fantasma" y no se devuelve.
+func conDatos(it map[string]any, campos map[string]Campo) bool {
+	if len(campos) == 0 {
+		return len(it) > 0
+	}
+	for k, c := range campos {
+		if v, ok := it[k]; ok && c.Fijo == nil && v != nil && v != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // obtener sigue una ruta con puntos ("solicitante.nom", "items.0.id").
 // Las claves se comparan sin distinguir mayúsculas.
 func obtener(v any, ruta string) any {
+	x, _ := obtenerOK(v, ruta)
+	return x
+}
+
+// obtenerOK es obtener, diciendo además si la ruta existe (aunque valga null).
+func obtenerOK(v any, ruta string) (any, bool) {
 	if ruta == "" || ruta == "." {
-		return v
+		return v, true
 	}
 	for _, p := range strings.Split(ruta, ".") {
 		switch x := v.(type) {
 		case map[string]any:
 			nv, ok := x[p]
 			if !ok {
-				for k, kv := range x {
+				for _, k := range ordenadas(x) {
 					if strings.EqualFold(k, p) {
-						nv, ok = kv, true
+						nv, ok = x[k], true
 						break
 					}
 				}
 			}
 			if !ok {
-				return nil
+				return nil, false
 			}
 			v = nv
 		case []any:
 			i, err := strconv.Atoi(p)
 			if err != nil || i < 0 || i >= len(x) {
-				return nil
+				return nil, false
 			}
 			v = x[i]
 		default:
-			return nil
+			return nil, false
 		}
 	}
-	return v
+	return v, true
 }
 
 var marcador = regexp.MustCompile(`\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}`)
@@ -401,7 +542,7 @@ func interpolar(s string, vars map[string]any, escapar func(string) string) stri
 		if v == nil {
 			return ""
 		}
-		t := fmt.Sprint(v)
+		t := textoDe(v)
 		if escapar != nil {
 			t = escapar(t)
 		}

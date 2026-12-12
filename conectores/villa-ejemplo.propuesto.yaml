@@ -1,12 +1,15 @@
 # Conector PROPUESTO por openmuni-mapear (heurística).
 # Es un borrador: revisá cada operación (confianza y nota) antes de usarlo.
 # Sin equivalente en el sistema: iniciar_tramite, listar_servicios_turnos, turnos_disponibles, reservar_turno, cancelar_turno.
-version: "0.1"
+version: "0.2"
 organismo:
   id: villa-ejemplo
   nombre: Municipalidad de Villa Ejemplo (sistema existente, simulado)
   provincia: Entre Ríos
   aviso: Conector generado automáticamente; revisar antes de usar.
+entorno:
+  - VILLA_EJEMPLO_API
+  - VILLA_EJEMPLO_DB
 fuentes:
   api:
     tipo: rest

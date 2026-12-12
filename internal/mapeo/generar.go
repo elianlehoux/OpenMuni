@@ -47,12 +47,15 @@ type Hallazgo struct {
 type Informe struct {
 	Hallazgos []Hallazgo `json:"hallazgos"`
 	Faltan    []string   `json:"faltan"`
+	// Descartadas son operaciones que se encontraron pero no se incluyen
+	// porque no serían seguras (por ejemplo, expedientes sin control de DNI).
+	Descartadas []Hallazgo `json:"descartadas,omitempty"`
 }
 
 // Generar arma la propuesta de conector.
 func Generar(e Entrada) (*adaptador.Conector, Informe) {
 	c := &adaptador.Conector{
-		Version:     "0.1",
+		Version:     adaptador.VersionConector,
 		Organismo:   e.Organismo,
 		Fuentes:     map[string]adaptador.Fuente{},
 		Operaciones: map[string]adaptador.Operacion{},
@@ -85,6 +88,30 @@ func Generar(e Entrada) (*adaptador.Conector, Informe) {
 			inf.Hallazgos = append(inf.Hallazgos, h)
 		}
 	}
+	// Lo que no pasaría Validar no se propone: se informa como descartado.
+	var buenos []Hallazgo
+	for _, h := range inf.Hallazgos {
+		if err := c.ValidarOperacion(h.Operacion); err != nil {
+			delete(c.Operaciones, h.Operacion)
+			h.Nota = strings.TrimPrefix(strings.TrimSpace(h.Nota+"; descartada: "+err.Error()), "; ")
+			inf.Descartadas = append(inf.Descartadas, h)
+			continue
+		}
+		buenos = append(buenos, h)
+	}
+	inf.Hallazgos = buenos
+	for n := range c.Fuentes { // fuentes que quedaron sin operaciones
+		usada := false
+		for _, o := range c.Operaciones {
+			usada = usada || o.Fuente == n
+		}
+		if !usada {
+			delete(c.Fuentes, n)
+		}
+	}
+	// Las variables ${X} que dio quien corre el generador (en -base y -dsn)
+	// quedan declaradas; ninguna otra.
+	c.Entorno = c.VariablesUsadas()
 	for _, n := range operacionesPerfil {
 		if _, ok := c.Operaciones[n]; !ok {
 			inf.Faltan = append(inf.Faltan, n)
@@ -401,6 +428,9 @@ func YAML(c *adaptador.Conector, inf Informe, origen string) ([]byte, error) {
 	if len(inf.Faltan) > 0 {
 		b.WriteString("# Sin equivalente en el sistema: " + strings.Join(inf.Faltan, ", ") + ".\n")
 	}
+	for _, h := range inf.Descartadas {
+		b.WriteString("# DESCARTADA " + h.Operacion + ": " + strings.ReplaceAll(h.Nota, "\n", " ") + "\n")
+	}
 	var nodo yaml.Node
 	if err := nodo.Encode(c); err != nil {
 		return nil, err
@@ -424,6 +454,9 @@ func (inf Informe) Resumen() string {
 			fmt.Fprintf(&b, "\n  %-26s       ↳ %s", "", h.Nota)
 		}
 		b.WriteString("\n")
+	}
+	for _, h := range inf.Descartadas {
+		fmt.Fprintf(&b, "  %-26s  ✗   %s\n  %-26s       ↳ %s\n", h.Operacion, h.Origen, "", h.Nota)
 	}
 	if len(inf.Faltan) > 0 {
 		fmt.Fprintf(&b, "  sin equivalente: %s\n", strings.Join(inf.Faltan, ", "))

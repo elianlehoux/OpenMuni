@@ -47,15 +47,6 @@ func a(v any) map[string]any {
 	return out
 }
 
-// llenar vuelca el resultado de una operación en un tipo del perfil.
-func llenar(res any, dst any) error {
-	bs, err := json.Marshal(res)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(bs, dst)
-}
-
 // errSinConfirmar: el sistema aceptó un alta pero no devolvió qué creó. No
 // es "no encontrado" (el alta pudo haberse hecho) y no conviene reintentarla.
 var errSinConfirmar = &dominio.Error{Tipo: dominio.Conflicto, Codigo: "resultado_desconocido",
@@ -88,7 +79,7 @@ func (b *Backend) unoDe(ctx context.Context, op string, vars map[string]any, bas
 		res = l[0]
 	}
 	obj, _ := res.(map[string]any)
-	if obj == nil {
+	if len(obj) == 0 {
 		return vacio
 	}
 	for k, v := range base { // lo que el sistema no devuelve, se completa con lo enviado
@@ -104,12 +95,19 @@ func (b *Backend) lista(ctx context.Context, op string, vars map[string]any, dst
 	if err != nil {
 		return err
 	}
-	switch res.(type) {
+	switch x := res.(type) {
 	case []any:
 	case nil: // sin resultados: lista vacía, no un elemento fantasma
 		res = []any{}
+	case map[string]any:
+		// Un objeto donde se esperaba una lista: si trae datos es un único
+		// resultado; si está vacío, es un error del sistema con 200.
+		if len(x) == 0 {
+			return errRespuestaInesperada
+		}
+		res = []any{x}
 	default:
-		res = []any{res}
+		return errRespuestaInesperada
 	}
 	return llenar(res, dst)
 }
