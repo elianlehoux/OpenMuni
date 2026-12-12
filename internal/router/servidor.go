@@ -46,7 +46,7 @@ func Nuevo(reg *Registro, opts Opciones) *Router {
 		conexiones: map[string]*conexion{}, porHost: map[string]chan struct{}{},
 		cortes: map[string]*corte{}, catalogos: map[string]*catalogo{},
 		global: make(chan struct{}, opts.MaxConcurrencia), validadores: map[string]*validador{},
-		cache:  nuevaCache(opts.VidaCache, opts.MaxCache, opts.Reloj),
+		cache: nuevaCache(opts.VidaCache, opts.MaxCache, opts.Reloj),
 	}
 	r.perfil, r.errPerfil = perfil.Herramientas(context.Background())
 	for _, t := range r.perfil {

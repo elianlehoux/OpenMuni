@@ -97,7 +97,9 @@ func TestFederado_ImportarDescriptores(t *testing.T) {
 func TestFederado_DescriptoresInvalidos(t *testing.T) {
 	ctx := context.Background()
 	casos := map[string]http.HandlerFunc{
-		"redirección": func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "https://otro.example/", http.StatusFound) },
+		"redirección": func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://otro.example/", http.StatusFound)
+		},
 		"enorme": func(w http.ResponseWriter, r *http.Request) {
 			w.Write([]byte(`{"formato":"` + strings.Repeat("x", 70<<10) + `"}`))
 		},

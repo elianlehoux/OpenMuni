@@ -104,7 +104,7 @@ func correr(log *slog.Logger, semilla, base, dir, zona, urlPublica, contacto str
 	h := plataforma.APICon(s, plataforma.Config{ClaveGestion: clave, ClaveConfirmacion: []byte(claveConf),
 		Tasa: tasa, Rafaga: rafaga, ConfiarProxy: proxy, CookieSegura: proxy, Registro: log,
 		Observador: observabilidad.Nuevo("plataforma", perfil.Version, log),
-		Interop: plataforma.Interop{Open311: integraciones, Contacto: contacto, ClaveMetricas: os.Getenv("OPENMUNI_CLAVE_METRICAS")}})
+		Interop:    plataforma.Interop{Open311: integraciones, Contacto: contacto, ClaveMetricas: os.Getenv("OPENMUNI_CLAVE_METRICAS")}})
 	srv := &http.Server{
 		Addr:              dir,
 		Handler:           h,
