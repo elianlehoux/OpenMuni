@@ -79,7 +79,7 @@ func (s *Store) CrearReclamo(ctx context.Context, in perfil.NuevoReclamo) (perfi
 		if err := s.completarReclamo(ctx, tx, num, n); err != nil {
 			return err
 		}
-		if err := historial(ctx, tx, num, ahora, area, "Reclamo recibido por canal digital"); err != nil {
+		if err := historial(ctx, tx, num, ahora, area, "Reclamo recibido por "+textoIngreso(n.Canal)); err != nil {
 			return err
 		}
 		out, err = reclamo(ctx, tx, num)
@@ -173,4 +173,15 @@ func coordenada(v sql.NullFloat64) *float64 {
 		return nil
 	}
 	return &v.Float64
+}
+
+// textoIngreso pone en palabras el canal por el que entró un caso.
+func textoIngreso(canal string) string {
+	switch canal {
+	case CanalVentanilla:
+		return "ventanilla"
+	case CanalTelefono:
+		return "teléfono"
+	}
+	return "canal digital"
 }

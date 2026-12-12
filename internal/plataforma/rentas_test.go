@@ -451,8 +451,10 @@ func TestMorosos_CSV(t *testing.T) {
 	if err := EscribirMorososCSV(&buf, l); err != nil {
 		t.Fatal(err)
 	}
-	filas, err := csv.NewReader(&buf).ReadAll()
-	if err != nil || len(filas) != len(l)+1 || filas[0][0] != "tipo" {
+	lector := csv.NewReader(strings.NewReader(strings.TrimPrefix(buf.String(), "\uFEFF")))
+	lector.Comma = ';'
+	filas, err := lector.ReadAll()
+	if err != nil || len(filas) != len(l)+1 || filas[0][0] != "tipo" || !strings.HasPrefix(buf.String(), "\uFEFF") {
 		t.Fatalf("CSV: %v %v", filas, err)
 	}
 	if _, err := s.Morosos(ctxr, "no-existe"); codigo(err) != "tasa_inexistente" {

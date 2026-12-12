@@ -5,7 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"database/sql"
-	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -846,15 +845,23 @@ func (s *Store) Morosos(ctx context.Context, tasaID string) ([]Moroso, error) {
 // EscribirMorososCSV escribe los morosos de una tasa como CSV (separado por
 // comas, con encabezado). Los montos van en pesos con punto decimal.
 func EscribirMorososCSV(w io.Writer, l []Moroso) error {
-	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"tipo", "clave", "descripcion", "titular", "dni", "cuit", "cuotas_vencidas", "desde",
-		"deuda_original", "deuda_actualizada", "en_apremio"})
+	filas := make([][]string, 0, len(l))
 	for _, m := range l {
-		_ = cw.Write([]string{m.Tipo, textoCSV(m.Clave), textoCSV(m.Descripcion), textoCSV(m.Titular), m.DNI, m.CUIT,
-			strconv.Itoa(m.CuotasVencidas), m.Desde, decimal(m.Original), decimal(m.Actualizada), strconv.FormatBool(m.EnApremio)})
+		filas = append(filas, []string{m.Tipo, m.Clave, m.Descripcion, m.Titular, m.DNI, m.CUIT,
+			strconv.Itoa(m.CuotasVencidas), m.Desde, decimalCSV(m.Original), decimalCSV(m.Actualizada), siNo(m.EnApremio)})
 	}
-	cw.Flush()
-	return cw.Error()
+	return EscribirCSV(w, []string{"tipo", "clave", "descripcion", "titular", "dni", "cuit", "cuotas_vencidas", "desde",
+		"deuda_original", "deuda_actualizada", "en_apremio"}, filas)
+}
+
+// decimalCSV escribe centavos con coma decimal (planilla en español).
+func decimalCSV(c int64) string { return strings.Replace(decimal(c), ".", ",", 1) }
+
+func siNo(b bool) string {
+	if b {
+		return "si"
+	}
+	return "no"
 }
 
 func decimal(c int64) string { return fmt.Sprintf("%d.%02d", c/100, c%100) }

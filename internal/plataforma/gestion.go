@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"openmuni/internal/dominio"
@@ -343,6 +344,13 @@ func (s *Store) ReasignarOrden(ctx context.Context, id int64, cuadrilla, motivo 
 // exige el motivo en notas, deja el reclamo como estaba y permite crear otra
 // orden. Cerrar dos veces da conflicto (409) y no toca nada.
 func (s *Store) CerrarOrden(ctx context.Context, id int64, resultado, notas string) (OrdenTrabajo, error) {
+	return s.cerrarOrden(ctx, id, resultado, notas, "", Actor{}, true)
+}
+
+// cerrarOrden hace el cierre. Con legado, las notas de la cuadrilla van al
+// historial público (comportamiento de la API anterior); si no, quedan como
+// nota interna del reclamo y el vecino ve un texto sin ellas.
+func (s *Store) cerrarOrden(ctx context.Context, id int64, resultado, notas, foto string, a Actor, legado bool) (OrdenTrabajo, error) {
 	if resultado == "" {
 		resultado = ResultadoRealizada
 	}
@@ -363,23 +371,35 @@ func (s *Store) CerrarOrden(ctx context.Context, id int64, resultado, notas stri
 			return err
 		}
 		cerrada := s.marcaTiempo()
-		res, err := tx.ExecContext(ctx, `UPDATE ordenes_trabajo SET estado=?, resultado=?, cerrada=?,
+		res, err := tx.ExecContext(ctx, `UPDATE ordenes_trabajo SET estado=?, resultado=?, cerrada=?, foto=?, cerrada_por=?,
 			notas=TRIM(COALESCE(notas,'') || CASE WHEN ?='' THEN '' ELSE char(10) || ? END)
-			WHERE id=? AND estado=?`, OrdenCerrada, resultado, cerrada, notas, notas, id, OrdenAbierta)
+			WHERE id=? AND estado=?`, OrdenCerrada, resultado, cerrada, foto, nuloID(a), notas, notas, id, OrdenAbierta)
 		if err != nil {
 			return err
 		}
 		if n, _ := res.RowsAffected(); n != 1 {
 			return dominio.ErrConflicto("orden_cerrada", "la orden ya está "+actual.Estado, "No hace falta cerrarla de nuevo.")
 		}
+		if !legado && notas != "" {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO notas_internas(entidad,numero,usuario_id,autor,texto,creada) VALUES(?,?,?,?,?,?)`,
+				CasoReclamo, actual.Reclamo, nuloID(a), siVacio(a.Nombre, actual.Cuadrilla),
+				fmt.Sprintf("Orden %d (%s): %s", id, strings.ReplaceAll(resultado, "_", " "), notas), cerrada); err != nil {
+				return err
+			}
+		}
+		publicas := legado && notas != ""
 		if resultado == ResultadoRealizada {
 			detalle := "Trabajo terminado por " + actual.Cuadrilla
-			if notas != "" {
+			if publicas {
 				detalle += ": " + notas
 			}
 			err = s.cambiarEstado(ctx, tx, actual.Reclamo, ReclamoResuelto, actual.Cuadrilla, detalle)
 		} else {
-			err = historial(ctx, tx, actual.Reclamo, cerrada, actual.Cuadrilla, "La cuadrilla no pudo hacer el trabajo: "+notas)
+			detalle := "La cuadrilla no pudo hacer el trabajo; se va a reprogramar"
+			if legado {
+				detalle = "La cuadrilla no pudo hacer el trabajo: " + notas
+			}
+			err = historial(ctx, tx, actual.Reclamo, cerrada, actual.Cuadrilla, detalle)
 		}
 		if err != nil {
 			return err
