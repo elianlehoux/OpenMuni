@@ -70,6 +70,9 @@ func DescriptorDe(b Backend) Descriptor {
 	if _, ok := b.(ConAvisos); ok {
 		caps["avisos"] = "1.0"
 	}
+	for _, m := range modulosActivos(b) {
+		caps[m.capacidad] = m.version
+	}
 	return Descriptor{Nombre: NombrePerfil, Version: Version, Capacidades: caps}
 }
 
