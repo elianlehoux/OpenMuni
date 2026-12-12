@@ -12,7 +12,7 @@ import (
 
 // CategoriasReclamo lista las categorías.
 func (s *Store) CategoriasReclamo(ctx context.Context) ([]perfil.Categoria, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,nombre,COALESCE(area,'') FROM categorias_reclamo ORDER BY nombre`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,nombre,COALESCE(area,''),COALESCE(plazo_dias,0),COALESCE(deriva_a,'') FROM categorias_reclamo ORDER BY nombre`)
 	if err != nil {
 		return nil, err
 	}
@@ -20,21 +20,26 @@ func (s *Store) CategoriasReclamo(ctx context.Context) ([]perfil.Categoria, erro
 	out := []perfil.Categoria{}
 	for rows.Next() {
 		var c perfil.Categoria
-		if err := rows.Scan(&c.ID, &c.Nombre, &c.Area); err != nil {
+		var deriva string
+		if err := rows.Scan(&c.ID, &c.Nombre, &c.Area, &c.PlazoDiasHabiles, &deriva); err != nil {
 			return nil, err
 		}
+		c.DerivaA = leerDerivacion(deriva)
 		out = append(out, c)
 	}
 	return out, rows.Err()
 }
 
 func (s *Store) areaCategoria(ctx context.Context, c consultor, id string) (string, error) {
-	var area sql.NullString
-	err := c.QueryRowContext(ctx, `SELECT area FROM categorias_reclamo WHERE id=?`, id).Scan(&area)
+	var area, nombre, deriva sql.NullString
+	err := c.QueryRowContext(ctx, `SELECT area, nombre, deriva_a FROM categorias_reclamo WHERE id=?`, id).Scan(&area, &nombre, &deriva)
 	if errors.Is(err, sql.ErrNoRows) {
 		e := dominio.ErrRegla("categoria_inexistente", "categoria", fmt.Sprintf("la categoría %q no existe en este organismo", id),
 			"Usá listar_categorias_reclamo, elegí el id de la categoría que mejor describa el problema y volvé a llamar.")
 		return "", e.Con(perfil.HCategorias)
+	}
+	if d := leerDerivacion(deriva.String); err == nil && d != nil {
+		return "", errDerivado(nombre.String, d)
 	}
 	return area.String, err
 }
@@ -69,6 +74,9 @@ func (s *Store) CrearReclamo(ctx context.Context, in perfil.NuevoReclamo) (perfi
 			nombre,dni,email,telefono,creado,actualizado,clave_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			num, n.Categoria, n.Descripcion, n.Direccion, n.Lat, n.Lon, ReclamoRecibido, area,
 			n.Vecino.Nombre, n.Vecino.DNI, n.Vecino.Email, n.Vecino.Telefono, ahora, ahora, dominio.HuellaClave(secreto)); err != nil {
+			return err
+		}
+		if err := s.completarReclamo(ctx, tx, num, n); err != nil {
 			return err
 		}
 		if err := historial(ctx, tx, num, ahora, area, "Reclamo recibido por canal digital"); err != nil {
@@ -133,6 +141,7 @@ func (s *Store) ConsultarReclamoTitular(ctx context.Context, numero string, c pe
 		r.Vista = perfil.VistaTitular
 		return err
 	})
+	s.ajustarReapertura(&r)
 	return r, err
 }
 
@@ -153,7 +162,10 @@ func reclamo(ctx context.Context, c consultor, numero string) (perfil.Reclamo, e
 	r.Area, r.Actualizado = area.String, act.String
 	r.Lat, r.Lon = coordenada(lat), coordenada(lon)
 	r.Historial, err = movimientos(ctx, c, `SELECT fecha,oficina,detalle FROM historial_reclamo WHERE numero=? ORDER BY id`, numero)
-	return r, err
+	if err != nil {
+		return r, err
+	}
+	return r, extenderReclamo(ctx, c, &r)
 }
 
 func coordenada(v sql.NullFloat64) *float64 {

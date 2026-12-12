@@ -105,6 +105,9 @@ func (s *Store) cambiarEstado(ctx context.Context, tx *sql.Tx, numero, nuevo, of
 			return err
 		}
 	}
+	if err := s.trasCambioReclamo(ctx, tx, numero, nuevo, detalle); err != nil {
+		return err
+	}
 	if detalle == "" {
 		detalle = "Estado: " + nuevo
 	}

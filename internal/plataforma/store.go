@@ -361,12 +361,17 @@ type Semilla struct {
 	// Feriados son los asuetos y feriados locales (los nacionales vienen
 	// incluidos en la plataforma).
 	Feriados []Feriado `json:"feriados"`
+	// SemillaServicios: oficinas, farmacias, recolección, avisos y
+	// mascotas (servicios al vecino).
+	SemillaServicios
 }
 
 // TramiteSemilla agrega palabras clave para la búsqueda.
 type TramiteSemilla struct {
 	perfil.Tramite
 	Palabras []string `json:"palabras"`
+	// PlazoDias es el plazo de resolución en días hábiles.
+	PlazoDias int `json:"plazo_dias,omitempty"`
 }
 
 // ServicioSemilla define una agenda.
@@ -376,6 +381,8 @@ type ServicioSemilla struct {
 	HoraInicio string `json:"hora_inicio"`
 	HoraFin    string `json:"hora_fin"`
 	Capacidad  int    `json:"capacidad"`
+	// Castracion marca la agenda de castraciones (se vincula con mascotas).
+	Castracion bool `json:"castracion,omitempty"`
 }
 
 // Cuadrilla de trabajo.
@@ -458,7 +465,7 @@ func (sem Semilla) Validar() error {
 			return fmt.Errorf("semilla: feriado con fecha inválida %q", f.Fecha)
 		}
 	}
-	return nil
+	return sem.SemillaServicios.validar()
 }
 
 // Cargar inserta lo que falta de la semilla, sin pisar lo que ya está en la
@@ -520,7 +527,7 @@ func (s *Store) Cargar(ctx context.Context, sem Semilla) error {
 				}
 			}
 		}
-		return nil
+		return s.cargarServicios(ctx, tx, sem)
 	})
 }
 
