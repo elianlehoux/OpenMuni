@@ -69,6 +69,9 @@ type Store struct {
 	mu sync.Mutex
 	// ultimaPurga evita limpiar las tablas auxiliares en cada escritura.
 	ultimaPurga atomic.Int64
+	// mod: pasarela de pago, URL pública y clave de certificados de los
+	// módulos de rentas, faltas y habilitaciones (modulos.go).
+	mod estadoModulos
 }
 
 //go:embed migraciones/*.sql
@@ -380,6 +383,11 @@ type Semilla struct {
 	// Feriados son los asuetos y feriados locales (los nacionales vienen
 	// incluidos en la plataforma).
 	Feriados []Feriado `json:"feriados"`
+	// Módulos opcionales (modulos.go): sin su sección, el organismo no los
+	// ofrece.
+	Rentas         *SemillaRentas         `json:"rentas,omitempty"`
+	Faltas         *SemillaFaltas         `json:"faltas,omitempty"`
+	Habilitaciones *SemillaHabilitaciones `json:"habilitaciones,omitempty"`
 }
 
 // TramiteSemilla agrega palabras clave para la búsqueda.
@@ -477,7 +485,7 @@ func (sem Semilla) Validar() error {
 			return fmt.Errorf("semilla: feriado con fecha inválida %q", f.Fecha)
 		}
 	}
-	return nil
+	return sem.validarModulos()
 }
 
 // Cargar inserta lo que falta de la semilla, sin pisar lo que ya está en la
@@ -539,7 +547,7 @@ func (s *Store) Cargar(ctx context.Context, sem Semilla) error {
 				}
 			}
 		}
-		return nil
+		return s.cargarModulos(ctx, tx, sem)
 	})
 }
 
