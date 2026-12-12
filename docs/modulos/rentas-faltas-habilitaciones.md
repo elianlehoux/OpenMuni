@@ -46,7 +46,7 @@ El código de verificación es un HMAC-SHA256 del certificado, en 12 caracteres 
 
 | Herramienta | Qué hace |
 |---|---|
-| `consultar_multas` | Actas de una patente o un número de acta: estado (`pendiente`, `en_juzgado`, `resuelta`, `pagada` o `anulada`), monto, y descuento por pago voluntario con su fecha límite. |
+| `consultar_multas` | Actas por patente, número de acta o DNI. Con solo el DNI da la vista pública, porque un DNI no alcanza para ver el detalle de otro. Muestra estado (`pendiente`, `en_juzgado`, `resuelta`, `pagada` o `anulada`), monto, y descuento por pago voluntario con su fecha límite. |
 | `generar_boleta_multa` | Boleta de las actas que se pueden pagar, con el descuento vigente (el 50% de `perfil.DescuentoFalta`). La validez no pasa del último día de descuento. Un acta en el juzgado no se paga hasta que se resuelva. |
 | `presentar_descargo` | El acta pasa al juzgado y pierde el descuento para siempre. Las boletas pendientes de esa acta quedan reemplazadas. El DNI tiene que ser el del titular del acta. El texto es del vecino. |
 
