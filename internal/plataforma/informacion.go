@@ -564,13 +564,38 @@ func zonaDe(zs []zonaRecoleccion, direccion, barrio string) (zonaRecoleccion, bo
 		for _, z := range zs {
 			for _, b := range z.barrios {
 				pb := dominio.Plegar(b)
-				if pb == p || dominio.Coinciden(pb, p) || (len(pb) >= 4 && strings.Contains(" "+p+" ", " "+pb+" ")) {
+				if mismoBarrio(pb, p) || (len(pb) >= 4 && strings.Contains(" "+p+" ", " "+pb+" ")) {
 					return z, true
 				}
 			}
 		}
 	}
 	return zonaRecoleccion{}, false
+}
+
+// mismoBarrio compara dos nombres de barrio ya plegados. Ignora las palabras
+// genéricas del principio ("barrio", "b", "bo") y tolera variantes palabra
+// por palabra ("paraiso" y "paraisos"), pero exige que todas las palabras
+// coincidan: "Barrio Inventado" no es "Barrio Universitario".
+func mismoBarrio(a, b string) bool {
+	pa, pb := palabrasBarrio(a), palabrasBarrio(b)
+	if len(pa) == 0 || len(pa) != len(pb) {
+		return false
+	}
+	for i := range pa {
+		if !dominio.Coinciden(pa[i], pb[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func palabrasBarrio(s string) []string {
+	ps := strings.Fields(s)
+	for len(ps) > 1 && (ps[0] == "barrio" || ps[0] == "b" || ps[0] == "bo") {
+		ps = ps[1:]
+	}
+	return ps
 }
 
 // pasada concreta de recolección.

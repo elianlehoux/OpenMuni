@@ -88,17 +88,17 @@ var plantillas = map[string]plantilla{
 		queHacer: "Consultá en la mesa de entradas del organismo; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
 	},
 	perfil.HCategorias: {
-		titulo:      "Tipos de reclamo",
+		titulo: "Tipos de reclamo",
 		descripcion: "Tipos de reclamo que recibe el organismo (bache, luminaria, residuos, etc.), con el plazo de resolución si lo publica. Usá el id de la categoría al crear el reclamo. " +
 			"Si una categoría trae deriva_a, ese problema no lo atiende el organismo: dale al vecino el contacto que viene ahí y no cargues el reclamo.",
-		clase:       lectura, funcion: "recibir reclamos en línea",
+		clase: lectura, funcion: "recibir reclamos en línea",
 		queHacer: "Hacé el reclamo por teléfono o en persona; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
 	},
 	perfil.HCrearReclamo: {
-		titulo:      "Hacer un reclamo",
+		titulo: "Hacer un reclamo",
 		descripcion: "Carga un reclamo del vecino (bache, luminaria, residuos, etc.) con la categoría de listar_categorias_reclamo. Acepta hasta 3 enlaces https a fotos que el vecino ya subió. " +
 			"Si la vista previa trae similares (el mismo problema reclamado cerca), preguntale al vecino si es el mismo: si lo es, usá sumarse_a_reclamo en vez de cargar uno repetido.",
-		clase:       escritura, funcion: "recibir reclamos en línea",
+		clase: escritura, funcion: "recibir reclamos en línea",
 		queHacer: "Hacé el reclamo por teléfono o en persona; info_municipio tiene el contacto.", sugerida: perfil.HInfo,
 	},
 	perfil.HConsultarReclamo: {

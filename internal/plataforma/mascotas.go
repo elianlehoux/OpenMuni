@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -345,7 +346,11 @@ func (s *Store) BuscarMascotasPerdidas(ctx context.Context, f perfil.FiltroMasco
 	}
 	zona := dominio.Plegar(f.Zona)
 	terminos := dominio.Terminos(f.Texto)
-	var nums []string
+	type candidato struct {
+		num      string
+		aciertos int
+	}
+	var cands []candidato
 	for rows.Next() {
 		var num, z, nombre, raza, color, senas string
 		if err := rows.Scan(&num, &z, &nombre, &raza, &color, &senas); err != nil {
@@ -358,21 +363,24 @@ func (s *Store) BuscarMascotasPerdidas(ctx context.Context, f perfil.FiltroMasco
 				continue
 			}
 		}
-		if len(terminos) > 0 && !algunaCoincide(dominio.Terminos(strings.Join([]string{nombre, raza, color, senas}, " ")), terminos) {
+		aciertos := coincidencias(dominio.Terminos(strings.Join([]string{nombre, raza, color, senas}, " ")), terminos)
+		if len(terminos) > 0 && aciertos == 0 {
 			continue
 		}
-		nums = append(nums, num)
+		cands = append(cands, candidato{num, aciertos})
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// Primero los que coinciden con más términos; a igualdad, los más nuevos.
+	slices.SortStableFunc(cands, func(a, b candidato) int { return b.aciertos - a.aciertos })
 	out := []perfil.ReporteMascota{}
-	for _, num := range nums {
+	for _, c := range cands {
 		if len(out) == 20 {
 			break
 		}
-		r, err := s.reporte(ctx, s.db, num)
+		r, err := s.reporte(ctx, s.db, c.num)
 		if err != nil {
 			return nil, err
 		}
@@ -391,6 +399,17 @@ func algunaCoincide(texto, q []string) bool {
 		}
 	}
 	return false
+}
+
+// coincidencias cuenta cuántos términos de q se parecen a alguno de texto.
+func coincidencias(texto, q []string) int {
+	n := 0
+	for _, a := range q {
+		if algunaCoincide(texto, []string{a}) {
+			n++
+		}
+	}
+	return n
 }
 
 // ResolverReporteMascota (gestión) saca un reporte de la búsqueda pública
