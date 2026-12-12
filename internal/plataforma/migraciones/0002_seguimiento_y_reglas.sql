@@ -4,6 +4,8 @@
 ALTER TABLE reclamos ADD COLUMN clave_hash TEXT NOT NULL DEFAULT '';
 ALTER TABLE reclamos ADD COLUMN actualizado TEXT;
 UPDATE reclamos SET actualizado = creado;
+-- La versión 0.1 guardaba 0,0 cuando no había coordenadas.
+UPDATE reclamos SET lat = NULL, lon = NULL WHERE lat = 0 AND lon = 0;
 ALTER TABLE expedientes ADD COLUMN clave_hash TEXT NOT NULL DEFAULT '';
 ALTER TABLE turnos ADD COLUMN clave_hash TEXT NOT NULL DEFAULT '';
 ALTER TABLE turnos ADD COLUMN plaza INTEGER NOT NULL DEFAULT 0;
@@ -26,3 +28,5 @@ CREATE TABLE idempotencia (
 CREATE TABLE confirmaciones_usadas (id TEXT PRIMARY KEY, clave_idempotencia TEXT NOT NULL DEFAULT '', vence TEXT NOT NULL);
 CREATE TABLE intentos_fallidos (recurso TEXT NOT NULL, momento TEXT NOT NULL);
 CREATE INDEX intentos_recurso ON intentos_fallidos(recurso, momento);
+CREATE INDEX idempotencia_creado ON idempotencia(creado);
+CREATE INDEX confirmaciones_vence ON confirmaciones_usadas(vence);

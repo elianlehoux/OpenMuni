@@ -63,7 +63,7 @@ type (
 		ClaveSeguimiento string `json:"clave_seguimiento,omitempty" jsonschema:"clave de seguimiento que recibió el vecino al iniciar el trámite"`
 	}
 	inReclamoNumero struct {
-		Numero           string `json:"numero,omitempty" jsonschema:"número de reclamo (obligatorio), por ejemplo REC-7KQ4-M2"`
+		Numero           string `json:"numero,omitempty" jsonschema:"número de reclamo (obligatorio), por ejemplo REC-7KQ4-M2X9"`
 		ClaveSeguimiento string `json:"clave_seguimiento,omitempty" jsonschema:"clave de seguimiento que recibió el vecino; con ella se ve el detalle"`
 		DNI              string `json:"dni,omitempty" jsonschema:"DNI del titular, si lo dio al cargar el reclamo; con él se ve el detalle"`
 	}
@@ -176,7 +176,8 @@ type Opciones struct {
 	// mismo organismo tienen que compartirla. Vacía: una clave al azar por
 	// proceso (los tokens no sobreviven a un reinicio).
 	ClaveConfirmacion []byte
-	// Reloj, para pruebas. Por defecto time.Now.
+	// Reloj, para pruebas. Por defecto el del backend si implementa
+	// ConReloj, si no time.Now.
 	Reloj func() time.Time
 	// Registro de errores internos. Por defecto slog.Default().
 	Registro *slog.Logger
@@ -211,6 +212,9 @@ func NuevoServidor(b Backend, nombre string) *mcp.Server {
 func NuevoServidorCon(b Backend, nombre string, o Opciones) *mcp.Server {
 	if o.Reloj == nil {
 		o.Reloj = time.Now
+		if r, ok := b.(ConReloj); ok {
+			o.Reloj = r.Ahora
+		}
 	}
 	if len(o.ClaveConfirmacion) == 0 {
 		o.ClaveConfirmacion = claveProceso

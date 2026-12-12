@@ -136,7 +136,7 @@ func TestNumerosYClaves(t *testing.T) {
 	vistos := map[string]bool{}
 	for range 2000 {
 		n := NuevoNumero("REC")
-		if len(n) != len("REC-7KQ4-M2") || vistos[n] {
+		if len(n) != len("REC-7KQ4-M2X9") || vistos[n] {
 			t.Fatalf("número %q", n)
 		}
 		vistos[n] = true

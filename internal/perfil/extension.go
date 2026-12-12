@@ -136,3 +136,10 @@ type Aviso struct {
 type ConAvisos interface {
 	AvisosVigentes(ctx context.Context) ([]Aviso, error)
 }
+
+// ConReloj lo implementa un backend con reloj propio (por ejemplo, fijado en
+// pruebas). El servidor lo usa para vencer tokens e idempotencia con la misma
+// hora que el backend.
+type ConReloj interface {
+	Ahora() time.Time
+}

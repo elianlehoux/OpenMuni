@@ -19,7 +19,7 @@ var valor = func() [256]int8 {
 	}
 	for i := range len(alfabeto) {
 		v[alfabeto[i]] = int8(i)
-		v[strings.ToLower(alfabeto[i:i+1])[0]] = int8(i)
+		v[strings.ToLower(alfabeto[i : i+1])[0]] = int8(i)
 	}
 	// Equivalencias de Crockford para lo que la gente dicta o tipea mal.
 	for _, p := range [][2]byte{{'O', '0'}, {'o', '0'}, {'I', '1'}, {'i', '1'}, {'L', '1'}, {'l', '1'}} {
@@ -58,13 +58,13 @@ func control(s []byte) byte {
 }
 
 // NuevoNumero arma un número público no adivinable para un reclamo, turno o
-// expediente: prefijo, cinco caracteres al azar y uno de control, por
-// ejemplo REC-7KQ4-M2. No es un secreto: con el número solo se ve el estado;
-// el detalle pide la clave de seguimiento.
+// expediente: prefijo, siete caracteres al azar (35 bits) y uno de control,
+// por ejemplo REC-7KQ4-M2X9. No es un secreto: con el número solo se ve el
+// estado; el detalle pide la clave de seguimiento o el DNI del titular.
 func NuevoNumero(prefijo string) string {
-	r := aleatorio(5)
+	r := aleatorio(7)
 	c := control(r)
-	return prefijo + "-" + string(r[:4]) + "-" + string(r[4]) + string(c)
+	return prefijo + "-" + string(r[:4]) + "-" + string(r[4:]) + string(c)
 }
 
 // NormalizarNumero lleva un número con el formato de NuevoNumero a su forma
@@ -77,7 +77,7 @@ func NormalizarNumero(prefijo, s string) (string, bool) {
 		return "", false
 	}
 	cuerpo := strings.ReplaceAll(s[len(prefijo)+1:], "-", "")
-	if len(cuerpo) != 6 {
+	if len(cuerpo) != 8 {
 		return "", false
 	}
 	b := []byte(cuerpo)
@@ -88,7 +88,7 @@ func NormalizarNumero(prefijo, s string) (string, bool) {
 		}
 		b[i] = alfabeto[v]
 	}
-	if control(b[:5]) != b[5] {
+	if control(b[:7]) != b[7] {
 		return "", false
 	}
 	return prefijo + "-" + string(b[:4]) + "-" + string(b[4:]), true

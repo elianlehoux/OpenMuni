@@ -23,7 +23,7 @@ var recetas = []receta{
 	{
 		prompt: &mcp.Prompt{Name: "hacer_un_reclamo", Title: "Hacer un reclamo",
 			Description: "Guía para cargar un reclamo (bache, luminaria, basura, árbol) y darle al vecino su número y clave.",
-			Arguments: []*mcp.PromptArgument{{Name: "problema", Title: "Qué pasa", Description: "lo que cuenta el vecino, si ya lo dijo"}}},
+			Arguments:   []*mcp.PromptArgument{{Name: "problema", Title: "Qué pasa", Description: "lo que cuenta el vecino, si ya lo dijo"}}},
 		activa: func(c Capacidades) bool { return c.Reclamos },
 		texto: func(a map[string]string) string {
 			return conProblema(a["problema"]) + `Ayudame a hacer un reclamo al organismo:
@@ -37,7 +37,7 @@ var recetas = []receta{
 	{
 		prompt: &mcp.Prompt{Name: "sacar_un_turno", Title: "Sacar un turno",
 			Description: "Guía para reservar un turno: servicio, horario libre, confirmación y comprobante.",
-			Arguments: []*mcp.PromptArgument{{Name: "servicio", Title: "Para qué", Description: "para qué es el turno (licencia, castración, etc.), si ya lo dijo"}}},
+			Arguments:   []*mcp.PromptArgument{{Name: "servicio", Title: "Para qué", Description: "para qué es el turno (licencia, castración, etc.), si ya lo dijo"}}},
 		activa: func(c Capacidades) bool { return c.Turnos },
 		texto: func(a map[string]string) string {
 			s := ""
@@ -55,7 +55,7 @@ var recetas = []receta{
 	{
 		prompt: &mcp.Prompt{Name: "seguir_mi_tramite", Title: "Seguir mi trámite o reclamo",
 			Description: "Guía para consultar el estado de un expediente, reclamo o turno con el número y la clave.",
-			Arguments: []*mcp.PromptArgument{{Name: "numero", Title: "Número", Description: "número de reclamo, expediente o turno, si lo tiene"}}},
+			Arguments:   []*mcp.PromptArgument{{Name: "numero", Title: "Número", Description: "número de reclamo, expediente o turno, si lo tiene"}}},
 		activa: func(c Capacidades) bool { return c.Reclamos || c.Expedientes },
 		texto: func(a map[string]string) string {
 			s := ""
@@ -72,7 +72,7 @@ var recetas = []receta{
 	{
 		prompt: &mcp.Prompt{Name: "que_necesito_para", Title: "Qué necesito para un trámite",
 			Description: "Busca un trámite con las palabras del vecino y explica requisitos, costo y dónde se hace.",
-			Arguments: []*mcp.PromptArgument{{Name: "tramite", Title: "Trámite", Description: "lo que quiere hacer, con sus palabras (por ejemplo 'renovar el carnet')", Required: true}}},
+			Arguments:   []*mcp.PromptArgument{{Name: "tramite", Title: "Trámite", Description: "lo que quiere hacer, con sus palabras (por ejemplo 'renovar el carnet')", Required: true}}},
 		activa: func(c Capacidades) bool { return c.Tramites },
 		texto: func(a map[string]string) string {
 			return "Quiero saber qué necesito para: " + siVacio(limpio(a["tramite"]), "un trámite") + `.

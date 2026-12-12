@@ -47,6 +47,26 @@ func init() {
 // "quiero").
 func EsVacia(p string) bool { return vacias[p] }
 
+// ConsultaGeneral dice si una búsqueda no pide nada en particular: vacía o
+// hecha solo de palabras vacías ("de la", "quiero hacer un trámite"). Una
+// consulta de puros símbolos o letras sueltas ("___", "a_c") no es general:
+// no encuentra nada.
+func ConsultaGeneral(s string) bool {
+	if strings.TrimSpace(s) == "" {
+		return true
+	}
+	palabras := strings.Fields(Plegar(s))
+	if len(palabras) == 0 {
+		return false
+	}
+	for _, p := range palabras {
+		if !vacias[p] {
+			return false
+		}
+	}
+	return true
+}
+
 // Raiz recorta los plurales más comunes del castellano: licencias → licencia,
 // habilitaciones → habilitacion, luces → luz.
 func Raiz(p string) string {
