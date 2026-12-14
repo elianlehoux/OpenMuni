@@ -499,3 +499,6 @@ p { margin: 0; }
 .pie p { max-width: 70ch; }
 .pie a { color: var(--celeste); }
 .pie a:hover { color: var(--blanco); }
+
+/* Que un bloque de código ancho no estire la grilla en pantallas chicas. */
+.portada__dentro > *, .caminos > *, .piezas > *, .reglas > *, .pasos > * { min-width: 0; }
