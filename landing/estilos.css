@@ -160,11 +160,11 @@ p { margin: 0; }
   align-items: center;
 }
 .portada h1 {
-  font-size: clamp(2.6rem, 6vw, 4.6rem);
+  font-size: clamp(2.4rem, 5vw, 3.9rem);
   font-weight: 800;
   letter-spacing: -0.035em;
-  line-height: 1.02;
-  max-width: 13ch;
+  line-height: 1.04;
+  max-width: 15ch;
 }
 .portada__bajada {
   margin-top: 1.5rem;

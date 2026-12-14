@@ -8,6 +8,7 @@
   <img alt="Perfil MCP municipal 0.3" src="https://img.shields.io/badge/MCP-perfil_municipal_0.3-74B9F0">
   <img alt="46 herramientas MCP" src="https://img.shields.io/badge/herramientas_MCP-46-0B2545">
   <img alt="Estado: prototipo" src="https://img.shields.io/badge/estado-prototipo-F6B40E">
+  <a href="https://github.com/elianlehoux/OpenMuni/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/elianlehoux/OpenMuni/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
 </p>
 
 <p align="center">
@@ -16,10 +17,12 @@
 </p>
 
 <p align="center">
+  <a href="https://openmuni.vercel.app"><b>openmuni.vercel.app</b></a> ·
   <a href="#probalo-en-un-minuto">Probalo</a> ·
   <a href="#cómo-está-armado">Cómo está armado</a> ·
   <a href="#sumar-un-municipio-que-ya-tiene-sistema">Sumar un municipio</a> ·
-  <a href="#documentación">Documentación</a>
+  <a href="#documentación">Documentación</a> ·
+  <a href="#contribuir">Contribuir</a>
 </p>
 
 ---
@@ -184,6 +187,14 @@ Sale con 0 si no hubo fallas y con 1 si algún punto falló, así que sirve en C
 - [Relevamiento de funciones municipales](docs/catalogo-munidigital.md): los módulos que ofrece hoy el mercado y cuáles cubre OpenMuni.
 
 OpenMuni es un proyecto independiente, escrito desde cero. No usa código, textos ni diseño de ningún producto comercial; el relevamiento solo describe funciones públicas.
+
+## Contribuir
+
+El repositorio tiene dos ramas largas: `main` es **producción** (la última versión publicada) y `develop` es **desarrollo** (la próxima versión, y la rama por defecto). Cualquier aporte sale de `develop` en una rama propia y vuelve a `develop` por pull request, con la CI en verde y una revisión. A `main` solo entran versiones desde `develop` y arreglos urgentes desde `hotfix/*`.
+
+Los pasos, las convenciones y cómo se publica una versión están en [CONTRIBUTING.md](CONTRIBUTING.md). Leé también el [código de conducta](CODE_OF_CONDUCT.md); las vulnerabilidades se reportan en privado, como dice [SECURITY.md](SECURITY.md).
+
+La landing del proyecto, [openmuni.vercel.app](https://openmuni.vercel.app), vive en [`landing/`](landing/) y se publica sola desde `main`.
 
 ## Licencia
 
