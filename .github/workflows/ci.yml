@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Compilar y probar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Compilar
+        run: go build ./...
+      - name: go vet
+        run: go vet ./...
+      - name: Pruebas
+        run: go test ./...
+
+  formato:
+    name: Formato
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          sin_formato=$(gofmt -l .)
+          if [ -n "$sin_formato" ]; then
+            echo "Estos archivos no pasan gofmt (corré 'gofmt -w .'):"
+            echo "$sin_formato"
+            exit 1
+          fi
+
+  origen:
+    name: Origen del PR a main
+    # A producción (main) solo entran versiones desde develop o arreglos urgentes desde hotfix/*.
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verificar la rama de origen
+        env:
+          ORIGEN: ${{ github.head_ref }}
+          REPO_ORIGEN: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$REPO_ORIGEN" != "$REPO" ]; then
+            echo "Los PR a main salen del repositorio principal. Abrí tu PR contra develop."
+            exit 1
+          fi
+          case "$ORIGEN" in
+            develop|hotfix/*) echo "Origen permitido: $ORIGEN" ;;
+            *) echo "A main solo entran PR desde develop o hotfix/*. Abrí tu PR contra develop."; exit 1 ;;
+          esac

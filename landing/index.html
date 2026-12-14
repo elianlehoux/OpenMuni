@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenMuni: todos los trámites de gobierno en una conversación</title>
+  <meta name="description" content="OpenMuni es una plataforma municipal open source con MCP. Sumás un solo conector a tu asistente de IA y hacés trámites, reclamos y turnos con tu municipio, tu provincia y la nación.">
+  <meta name="theme-color" content="#0B2545">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="OpenMuni: todos los trámites de gobierno en una conversación">
+  <meta property="og:description" content="Plataforma municipal open source con MCP: un solo conector para todos los trámites de gobierno.">
+  <meta property="og:image" content="img/vista-previa-redes.png">
+  <meta property="og:locale" content="es_AR">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+
+  <header class="barra">
+    <div class="ancho barra__dentro">
+      <a class="barra__marca" href="#" aria-label="OpenMuni, inicio">
+        <img src="img/logo-horizontal.svg" alt="OpenMuni" width="143" height="40">
+      </a>
+      <nav class="barra__nav" aria-label="Secciones">
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#municipios">Para municipios</a>
+        <a href="#sumate">Sumate</a>
+        <a class="boton boton--chico" href="https://github.com/elianlehoux/OpenMuni">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <section class="portada">
+      <div class="ancho portada__dentro">
+        <div class="portada__texto">
+          <h1>Todos los trámites de gobierno, en una conversación.</h1>
+          <p class="portada__bajada">OpenMuni es un conector MCP open source. Lo sumás una vez a tu asistente de IA y desde ahí hablás con tu municipio, tu provincia y la nación: trámites, reclamos, turnos, deudas y expedientes.</p>
+          <div class="acciones">
+            <a class="boton" href="https://github.com/elianlehoux/OpenMuni">Ver el código en GitHub</a>
+            <a class="boton boton--claro" href="#probalo">Probar la demo</a>
+          </div>
+          <p class="portada__nota">Software libre bajo AGPL-3.0. Hecho en Argentina.</p>
+        </div>
+
+        <figure class="charla" aria-label="Ejemplo de conversación con datos de ejemplo">
+          <figcaption class="charla__titulo">
+            <span>Tu asistente, con OpenMuni conectado</span>
+            <span class="charla__aviso">Datos de ejemplo</span>
+          </figcaption>
+          <ol class="charla__lista">
+            <li class="msj msj--vecino" style="--d: .3s">Vivo en Puiggari. ¿Qué día pasa la basura?</li>
+            <li class="paso" style="--d: 1.1s"><code>ubicar_vecino</code><span>Libertador San Martín, Entre Ríos y Nación</span></li>
+            <li class="paso" style="--d: 1.6s"><code>que_dia_pasa_la_basura</code><span>Municipalidad de Libertador San Martín</span></li>
+            <li class="msj msj--asistente" style="--d: 2.3s">Los húmedos pasan martes y jueves de 7 a 11. Los secos y reciclables, los viernes en el mismo horario.</li>
+            <li class="msj msj--vecino" style="--d: 3.6s">La luminaria de mi cuadra está apagada hace una semana.</li>
+            <li class="paso" style="--d: 4.3s"><code>crear_reclamo</code><span>Vista previa, todavía no se envió</span></li>
+            <li class="msj msj--asistente" style="--d: 5s">Te armé el reclamo para Alumbrado en Puiggari. ¿Lo envío?</li>
+            <li class="msj msj--vecino" style="--d: 6.1s">Sí, dale.</li>
+            <li class="paso paso--confirmado" style="--d: 6.8s"><code>crear_reclamo</code><span>Confirmado por la vecina</span></li>
+            <li class="msj msj--asistente" style="--d: 7.5s">Listo, es el reclamo REC-7KQ4-M2X9. Cuando quieras preguntame cómo va, con el número alcanza.</li>
+          </ol>
+        </figure>
+      </div>
+    </section>
+
+    <section class="seccion" id="como-funciona">
+      <div class="ancho">
+        <div class="encabezado">
+          <h2>Un conector, todos los organismos</h2>
+          <p>Hoy cada municipio tiene su portal, su app y su forma de hacer las cosas. OpenMuni pone un idioma común en el medio: el <strong>perfil MCP municipal</strong>, el mismo contrato para cualquier organismo del país.</p>
+        </div>
+        <div class="niveles">
+          <div class="nivel">
+            <h3>Tu municipio</h3>
+            <p>Reclamos, turnos, recolección, farmacias de turno, tasas, multas, habilitaciones y expedientes.</p>
+          </div>
+          <div class="nivel">
+            <h3>Tu provincia</h3>
+            <p>Los trámites provinciales que te corresponden según dónde vivís.</p>
+          </div>
+          <div class="nivel">
+            <h3>La nación</h3>
+            <p>Turnos y trámites nacionales, con los permisos que fije cada organismo.</p>
+          </div>
+        </div>
+        <figure class="diagrama">
+          <img src="img/arquitectura.svg" alt="El asistente del vecino se conecta al router OpenMuni, que habla el perfil MCP municipal con la plataforma, otros organismos y el adaptador de sistemas existentes" width="1200" height="660" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <section class="seccion seccion--papel" id="piezas">
+      <div class="ancho">
+        <div class="encabezado">
+          <h2>Tres piezas que se usan juntas o por separado</h2>
+        </div>
+        <div class="piezas">
+          <article class="pieza pieza--principal">
+            <h3>Router MCP</h3>
+            <p class="pieza__para">Para el vecino</p>
+            <p>El único conector que necesitás. Sabe a qué organismo mandar cada pedido, busca en todos a la vez y respeta los permisos de cada uno. Encuentra un reclamo, un turno o un expediente solo con su número.</p>
+            <p class="pieza__dato">46 herramientas MCP, por stdio o por HTTP.</p>
+          </article>
+          <article class="pieza">
+            <h3>Adaptador</h3>
+            <p class="pieza__para">Para el municipio que ya tiene sistema</p>
+            <p>Enchufa la API, la base de datos o el portal web que el municipio ya usa, sin tocarlo. El generador lo releva y propone el conector; un técnico lo revisa.</p>
+          </article>
+          <article class="pieza">
+            <h3>Plataforma municipal</h3>
+            <p class="pieza__para">Para el municipio que necesita sistema</p>
+            <p>Trámites, expedientes, reclamos con cuadrillas, turnos, rentas, faltas y habilitaciones, con un panel por áreas y roles, auditoría y un MCP para el asistente de cada empleado.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="seccion" id="cuidados">
+      <div class="ancho cuidados">
+        <div class="encabezado">
+          <h2>Nada se hace sin tu sí</h2>
+          <p>Un asistente que hace trámites por vos tiene que ser fácil de controlar. Estas reglas están en el contrato, no son opcionales.</p>
+        </div>
+        <dl class="reglas">
+          <div>
+            <dt>Todo cambio va en dos pasos</dt>
+            <dd>Primero ves un resumen de lo que se va a hacer. Recién cuando decís que sí, se envía.</dd>
+          </div>
+          <div>
+            <dt>Nunca paga ni firma por vos</dt>
+            <dd>Una boleta te da el código y el link de pago. Pagar y firmar siempre lo hacés vos.</dd>
+          </div>
+          <div>
+            <dt>Cada organismo pone sus límites</dt>
+            <dd>El router respeta qué permite cada uno. Si un trámite no se puede iniciar desde un asistente, queda bloqueado.</dd>
+          </div>
+          <div>
+            <dt>Del otro lado, datos cuidados</dt>
+            <dd>El personal municipal ve tus datos enmascarados según su área y su rol, y cada acción queda en una auditoría encadenada.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="seccion seccion--noche" id="municipios">
+      <div class="ancho">
+        <div class="encabezado">
+          <h2>Para municipios</h2>
+          <p>No hace falta cambiar de sistema para que los vecinos puedan hacer trámites desde su asistente.</p>
+        </div>
+        <div class="caminos">
+          <div class="camino">
+            <h3>Si ya tenés sistema</h3>
+            <p><code>openmuni-mapear</code> lee tu API, tu base o tu portal (solo lee) y genera el conector con el nivel de confianza de cada operación.</p>
+            <pre class="codigo"><code>openmuni-mapear \
+  -openapi https://sistema.municipio.gob.ar/openapi.json \
+  -id mi-municipio -nombre "Municipalidad de ..." \
+  -salida conectores/mi-municipio.yaml -probar</code></pre>
+          </div>
+          <div class="camino">
+            <h3>Si necesitás sistema</h3>
+            <p>La plataforma corre en un contenedor, con respaldo en caliente, métricas y una guía de despliegue. Habla estándares abiertos además de MCP:</p>
+            <ul class="estandares">
+              <li>Open311 GeoReport v2 para reclamos</li>
+              <li>Datos abiertos con catálogo DCAT, en CSV y JSON</li>
+              <li>Calendarios iCal de recolección y turnos</li>
+              <li>Descubrimiento en <code>/.well-known/openmuni.json</code></li>
+            </ul>
+          </div>
+        </div>
+        <p class="conformidad"><code>openmuni-conformidad</code> prueba si cualquier servidor MCP cumple el perfil municipal, así cada proveedor puede sumarse con su propia implementación.</p>
+      </div>
+    </section>
+
+    <section class="seccion" id="probalo">
+      <div class="ancho probalo">
+        <div class="encabezado">
+          <h2>Probalo en un minuto</h2>
+          <p>Necesitás Go 1.26 o más nuevo. La demo levanta un municipio, una provincia, un organismo nacional y el router, y recorre lo que haría un asistente por una vecina.</p>
+        </div>
+        <div class="terminal">
+          <pre class="codigo" id="comandos"><code>git clone https://github.com/elianlehoux/OpenMuni.git
+cd OpenMuni
+make demo</code></pre>
+          <button class="copiar" type="button" data-copiar="comandos">Copiar</button>
+        </div>
+        <p class="probalo__mas">Para conectarlo a Claude u otro asistente, seguí los pasos del <a href="https://github.com/elianlehoux/OpenMuni#conectarlo-a-claude-u-otro-asistente">README</a>.</p>
+      </div>
+    </section>
+
+    <section class="seccion seccion--papel" id="sumate">
+      <div class="ancho sumate">
+        <div class="encabezado">
+          <h2>Es de todos. Sumate.</h2>
+          <p>OpenMuni es software libre bajo la AGPL-3.0: podés usarlo, estudiarlo, modificarlo y redistribuirlo. Si lo ofrecés como servicio con cambios, publicás tu código con la misma licencia.</p>
+        </div>
+        <ol class="pasos">
+          <li><strong>Hacé un fork</strong> del repositorio.</li>
+          <li><strong>Creá tu rama desde <code>develop</code></strong>, que es el entorno de desarrollo.</li>
+          <li><strong>Abrí un pull request a <code>develop</code></strong>. Cuando pasa la CI y la revisión, entra en la próxima versión de <code>main</code>.</li>
+        </ol>
+        <div class="acciones">
+          <a class="boton" href="https://github.com/elianlehoux/OpenMuni/blob/develop/CONTRIBUTING.md">Leer la guía para contribuir</a>
+          <a class="boton boton--claro" href="https://github.com/elianlehoux/OpenMuni/issues">Ver issues abiertos</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="ancho pie__dentro">
+      <img src="img/logo-horizontal-oscuro.svg" alt="OpenMuni" width="143" height="40">
+      <p>Prototipo. Los datos de municipios, provincia y nación que trae son de ejemplo, no información oficial. OpenMuni es un proyecto independiente y no está afiliado a ningún organismo de gobierno.</p>
+      <p><a href="https://github.com/elianlehoux/OpenMuni">Código en GitHub</a> <span aria-hidden="true">/</span> <a href="https://github.com/elianlehoux/OpenMuni/blob/main/LICENSE">Licencia AGPL-3.0</a></p>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('[data-copiar]').forEach(function (boton) {
+      boton.addEventListener('click', function () {
+        var texto = document.getElementById(boton.dataset.copiar).innerText;
+        navigator.clipboard.writeText(texto).then(function () {
+          boton.textContent = 'Copiado';
+          setTimeout(function () { boton.textContent = 'Copiar'; }, 2000);
+        }, function () {
+          boton.textContent = 'Seleccioná y copiá';
+        });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="OpenMuni"><title>OpenMuni</title>
+<g transform="translate(0.00 0.00) scale(1.00000)">
+  <defs><linearGradient id="fondoMarca" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#74B9F0"/><stop offset="1" stop-color="#1A4C96"/></linearGradient></defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#fondoMarca)"/>
+  <path d="M132 96 H380 a52 52 0 0 1 52 52 V318 a52 52 0 0 1 -52 52 H214 L132 432 V370 a52 52 0 0 1 -52 -52 V148 a52 52 0 0 1 52 -52 Z" fill="#FFFFFF"/>
+  <g fill="#1A4C96">
+    <path d="M256 136 L348 194 L164 194 Z" stroke="#1A4C96" stroke-width="16" stroke-linejoin="round"/>
+    <rect x="156" y="210" width="200" height="22" rx="6"/>
+    <rect x="176" y="244" width="28" height="66" rx="5"/>
+    <rect x="242" y="244" width="28" height="66" rx="5"/>
+    <rect x="308" y="244" width="28" height="66" rx="5"/>
+    <rect x="156" y="320" width="200" height="22" rx="6"/>
+  </g>
+  <circle cx="256" cy="172" r="15" fill="#F6B40E"/>
+</g>
+</svg>

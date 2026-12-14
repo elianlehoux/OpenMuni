@@ -1,0 +1,46 @@
+name: Reportar un error
+description: Algo no funciona como dice la documentación.
+labels: [error]
+body:
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: Qué pasó
+      description: Qué hiciste, qué esperabas y qué pasó en cambio.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo reproducirlo
+      placeholder: |
+        1. make levantar
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: pieza
+    attributes:
+      label: Pieza
+      options:
+        - Router
+        - Adaptador
+        - Plataforma municipal
+        - Panel de gestión / MCP del personal
+        - Generador de conectores (openmuni-mapear)
+        - Conformidad
+        - Documentación o landing
+        - Otra
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión o commit
+      placeholder: v0.1.0 o el hash de git
+  - type: textarea
+    id: registros
+    attributes:
+      label: Registros o salida
+      description: Sacá cualquier dato personal o credencial antes de pegarlo.
+      render: shell

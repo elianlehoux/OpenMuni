@@ -1,0 +1,27 @@
+name: Proponer una mejora
+description: Una función nueva, un módulo, un estándar o un cambio en el perfil MCP municipal.
+labels: [propuesta]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qué problema resuelve
+      description: Para quién (vecino, empleado municipal, desarrollador) y en qué situación.
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Qué proponés
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas que pensaste
+  - type: checkboxes
+    id: perfil
+    attributes:
+      label: Perfil MCP municipal
+      options:
+        - label: Cambia herramientas, parámetros o respuestas del perfil MCP municipal

@@ -1,0 +1,31 @@
+name: Sumar un municipio u organismo
+description: Querés conectar el sistema de un municipio, una provincia o un organismo nacional.
+labels: [conector]
+body:
+  - type: input
+    id: organismo
+    attributes:
+      label: Organismo
+      placeholder: Municipalidad de ...
+    validations:
+      required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Qué sistema usa hoy
+      options:
+        - API REST
+        - Base de datos
+        - Portal web sin API
+        - Open311
+        - No tiene sistema (usaría la plataforma de OpenMuni)
+        - No sé
+    validations:
+      required: true
+  - type: textarea
+    id: tramites
+    attributes:
+      label: Qué trámites o servicios querés que se puedan hacer
+  - type: markdown
+    attributes:
+      value: No pegues credenciales, direcciones internas ni datos de vecinos en este issue.
