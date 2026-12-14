@@ -13,7 +13,7 @@ Antes de empezar, leé el [código de conducta](CODE_OF_CONDUCT.md). Si encontra
 | `feature/*`, `fix/*`, `docs/*`, `conector/*` | Tu trabajo | Un cambio por rama. | Salen de `develop` y vuelven a `develop`. |
 | `hotfix/*` | Arreglo urgente | Un error grave que ya está en producción. | Sale de `main`, entra a `main` y después se lleva a `develop`. |
 
-Nadie empuja directo a `main` ni a `develop`: todo pasa por un pull request con la CI en verde. Las dos ramas están protegidas contra borrado y contra `push --force`.
+Nadie empuja directo a `main` ni a `develop`: todo pasa por un pull request con la CI en verde. Las dos ramas están protegidas contra borrado y contra `push --force`; las reglas exactas están en [`.github/rulesets/`](.github/rulesets/).
 
 ```
 feature/mi-cambio ──PR──▶ develop ──PR de versión──▶ main ──▶ etiqueta vX.Y.Z
