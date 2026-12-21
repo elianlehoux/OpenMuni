@@ -8,8 +8,8 @@ github.com/PuerkitoBio/goquery v1.14.0 h1:kfHPaR71dOh6TD4SS4g2bjN1MTYx8nUdLzb1xc
 github.com/PuerkitoBio/goquery v1.14.0/go.mod h1:XUxFiysSccNd2XFo0qKyhEzGlshiP21eN+7JgWvXWQc=
 github.com/andybalholm/cascadia v1.3.5 h1:RLjq12WJy58dN6eCIQrz0bAGZkztHWsEPFxP53Y7Ms8=
 github.com/andybalholm/cascadia v1.3.5/go.mod h1:BLRmbRjpEtNKieZOCCvYj4RqN+KRA41GBe/5O+G93kM=
-github.com/anthropics/anthropic-sdk-go/v2 v2.21.0 h1:G+WgVIV3sQh+l9uZK/KPLgrDoTRaxi0d2gdi7n8NWhQ=
-github.com/anthropics/anthropic-sdk-go/v2 v2.21.0/go.mod h1:BNnpwTpGVAmxFvpLmI8K61rZqFbzhJIYzg19qiMIN7g=
+github.com/anthropics/anthropic-sdk-go/v2 v2.25.0 h1:IvCNQooA0NubP1g10iGC7kjnqUM4pfRP234gBzBYYEw=
+github.com/anthropics/anthropic-sdk-go/v2 v2.25.0/go.mod h1:BNnpwTpGVAmxFvpLmI8K61rZqFbzhJIYzg19qiMIN7g=
 github.com/aws/aws-sdk-go-v2 v1.38.0 h1:UCRQ5mlqcFk9HJDIqENSLR3wiG1VTWlyUfLDEvY7RxU=
 github.com/aws/aws-sdk-go-v2 v1.38.0/go.mod h1:9Q0OoGQoboYIAJyslFyF1f5K1Ryddop8gqMhWx/n4Wg=
 github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.6.3 h1:tW1/Rkad38LA15X4UQtjXZXNKsCgkshC3EbmcUmghTg=
